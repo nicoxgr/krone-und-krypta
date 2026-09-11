@@ -7,7 +7,7 @@ Live: https://nicoxgr.github.io/krone-und-krypta/
 
 ## Starten
 
-Über den lokalen Server, Config `krone-und-krypta` in `~/Claude/.claude/launch.json`:
+Über den lokalen Server, Config `krone-und-krypta` in `.claude/launch.json` dieses Repos:
 
 ```bash
 python3 -m http.server 8321 --directory "/Users/nicogribhofer/Claude/Projects/krone-und-krypta"
