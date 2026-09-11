@@ -10,7 +10,7 @@ Live: https://nicoxgr.github.io/krone-und-krypta/
 Über den lokalen Server, Config `krone-und-krypta` in `.claude/launch.json` dieses Repos:
 
 ```bash
-python3 -m http.server 8321 --directory "/Users/nicogribhofer/Claude/Projects/krone-und-krypta"
+python3 -m http.server 8321 --directory .
 ```
 
 **Nicht über `file://` testen.** Der Browser-Pane lädt dort CSS und JavaScript nicht nach, das Spiel

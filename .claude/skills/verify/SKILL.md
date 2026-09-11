@@ -4,7 +4,7 @@ Reines Static-Site-Spiel (index.html + style.css + script.js, kein Build).
 
 ## Starten
 
-- Browser-Pane: `preview_start` mit Config `krone-und-krypta` aus `~/Claude/.claude/launch.json`
+- Browser-Pane: `preview_start` mit Config `krone-und-krypta` aus `.claude/launch.json` dieses Repos
   (python3 http.server auf Port 8321, --directory auf dieses Repo).
 - **Nicht über `file://` testen** — der Browser-Pane lädt dort keine Subressourcen nach (CSS/JS fehlen).
 - Viewport: `resize_window` auf 1280×720; Screenshots sind 800×450 (Faktor 0,625 —
