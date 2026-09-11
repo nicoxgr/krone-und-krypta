@@ -1,0 +1,74 @@
+# Krone & Krypta
+
+Browser-Spiel: Swipe-Karten wie bei Reigns als Eingaberahmen, dahinter ein Dungeon-Crawler mit
+eigenem Kampfsystem. Läuft ohne Build, ohne Framework, ohne Bild-Assets. Alles ist Emoji und CSS.
+
+Live: https://nicoxgr.github.io/krone-und-krypta/
+
+## Starten
+
+Über den lokalen Server, Config `krone-und-krypta` in `~/Claude/.claude/launch.json`:
+
+```bash
+python3 -m http.server 8321 --directory "/Users/nicogribhofer/Claude/Projects/krone-und-krypta"
+```
+
+**Nicht über `file://` testen.** Der Browser-Pane lädt dort CSS und JavaScript nicht nach, das Spiel
+sieht dann kaputt aus, obwohl es das nicht ist.
+
+Steuerung per Maus-Swipe oder Pfeiltasten. Der Knopf ❔ öffnet ein One-Pager-Tutorial.
+
+## Aufbau
+
+Genau drei Dateien, bewusst so gehalten:
+
+| Datei | Inhalt |
+|---|---|
+| `index.html` | Gerüst und Overlays |
+| `style.css` | Layout, Themes je Dungeon, Animationen |
+| `script.js` | Spiellogik, Daten und Balancing in einer Datei |
+
+Innerhalb von `script.js` liegen die Daten oben als Konstanten: `CONFIG` (Balancing), Waffen,
+Rüstungen, Talismane, Tränke, `DUNGEONS`, Gegner mit ihren Angriffsmustern und das Story-Deck.
+
+## Spielinhalt
+
+Zwei Modi wechseln sich ab. Im **Story-Modus** entscheidet man per Links- oder Rechts-Swipe über
+Karten, die auf Heer, Glaube, Schatzkammer und Leben wirken. Karten können Folgekarten auslösen,
+zeitversetzt und über Flags verkettet. Ab Tag 3 erscheinen Portale in die Dungeons.
+
+Im **Dungeon-Modus** geht es durch drei Stufen, die aufeinander aufbauen: Katakomben der
+Vergessenen (5 Ebenen), Die Rostgießerei (7 Ebenen) und Der Neon-Hort (9 Ebenen), jeweils mit
+eigenem Boss. Der Kampf nutzt alle vier Swipe-Richtungen für Blocken, Angreifen, Spezialfähigkeit
+und Trank, dazu Fokus, Combos, Statuseffekte und Bossphasen. Fackeln begrenzen die Raumwechsel.
+Das Inventar hat sechs Plätze, Beute rüstet direkt an und das Alte rutscht nach.
+
+Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-Zustand liegt in
+`localStorage` unter `kk-sound`, der Spielstand unter `kk-save`.
+
+## Entwickeln
+
+Balancing ändert man ausschließlich über `CONFIG` und die Datenkonstanten, nicht verstreut im Code.
+
+Zum Testen gibt es den Debug-Hook `window.__kk` mit `.state`, `.enterDungeon(id)`, `.next()`,
+`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)` und `.hp(n)`. Schnellpfad zum ersten Boss:
+
+```js
+__kk.enterDungeon('katakomben'); __kk.state.dungeon.level = 3; __kk.next();
+```
+
+Der vollständige Prüfablauf inklusive Viewport, Cache-Trick und Kern-Loop steht in
+`.claude/skills/verify/SKILL.md`. Nach Änderungen einmal durchlaufen, die Konsole muss leer bleiben.
+
+Neue Systeme entstehen als Feature-Branch und werden nach `main` gemerged.
+
+## Deployen
+
+GitHub Pages baut aus `main`, Root, ohne Workflow. Nach dem Push baut Pages nicht immer von selbst
+neu. Dann anstoßen mit:
+
+```bash
+gh api --method POST repos/nicoxgr/krone-und-krypta/pages/builds
+```
+
+Im Browser danach mit Cmd+Shift+R neu laden, sonst hängt der alte Stand im Cache.
