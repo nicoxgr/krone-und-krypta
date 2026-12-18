@@ -940,3 +940,134 @@ body {
   #game { grid-template-columns: minmax(280px, 1.3fr) minmax(460px, 1.7fr) minmax(280px, 1.3fr); }
   .panel-inner { max-width: 480px; }
 }
+
+/* ============ DYNASTIE & META-FORTSCHRITT ============ */
+.portrait-dyn {
+  color: var(--muted);
+  font-size: clamp(10px, 0.85vw, 12.5px);
+  line-height: 1.45;
+  margin-top: 1px;
+}
+#dynasty-btn {
+  position: fixed;
+  bottom: clamp(6px, 1vh, 12px);
+  right: clamp(76px, 8.2vw, 100px);
+  z-index: 70;
+  width: clamp(26px, 3.2vh, 34px);
+  height: clamp(26px, 3.2vh, 34px);
+  border-radius: 50%;
+  border: 1px solid var(--gold-dim);
+  background: rgba(12, 15, 22, 0.9);
+  color: var(--gold-bright);
+  font-size: clamp(13px, 1.6vh, 17px);
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+#dynasty-btn:hover { border-color: var(--gold); box-shadow: 0 0 12px rgba(212, 175, 55, 0.45); transform: translateY(-1px); }
+
+/* Game Over: Dynastie-Zusammenfassung + Thronfolge */
+#overlay-gameover { overflow: auto; }
+.go-inner { max-width: min(760px, 92vw); }
+.go-dynasty, .go-heir { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.go-dynasty:empty, .go-heir:empty { display: none; }
+.dyn-epitaph { font-family: var(--font-display); font-size: clamp(13px, 1.7vh, 17px); color: var(--text); }
+.dyn-epitaph i { color: var(--gold-bright); }
+.dyn-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.dyn-badge {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: clamp(11px, 1.3vh, 13px);
+  color: var(--muted);
+  background: rgba(18, 21, 29, 0.8);
+}
+.dyn-badge.gold { color: var(--gold-bright); border-color: var(--gold-dim); }
+.dyn-badge.new { color: #ffd98a; border-color: var(--gold); box-shadow: 0 0 12px rgba(212, 175, 55, 0.35); animation: dyn-pulse 1.6s ease-in-out infinite; }
+@keyframes dyn-pulse { 50% { box-shadow: 0 0 20px rgba(212, 175, 55, 0.6); } }
+.dyn-unlocks { display: flex; flex-direction: column; gap: 3px; }
+.dyn-unlock { color: var(--neon); font-size: clamp(12px, 1.45vh, 14.5px); animation: go-fade 0.8s ease both; }
+.go-heir {
+  border-top: 1px solid var(--line);
+  padding-top: clamp(6px, 1.2vh, 12px);
+}
+.dyn-heir-title { font-family: var(--font-display); font-size: clamp(13px, 1.6vh, 16px); color: var(--text); }
+.dyn-heir-title b { color: var(--gold-bright); }
+.dyn-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.dyn-lbl { color: var(--muted); font-size: clamp(11px, 1.3vh, 13px); font-variant: small-caps; letter-spacing: 0.08em; margin-right: 2px; }
+.dyn-none { color: var(--muted); font-size: clamp(11px, 1.3vh, 13px); font-style: italic; }
+.dyn-opt {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 5px 10px;
+  font-size: clamp(11px, 1.35vh, 13.5px);
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.dyn-opt small { color: var(--gold); margin-left: 3px; }
+.dyn-opt:hover:not(:disabled) { border-color: var(--gold-dim); }
+.dyn-opt.sel { border-color: var(--gold); box-shadow: 0 0 12px rgba(212, 175, 55, 0.4); background: #231e14; }
+.dyn-opt:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Ahnengalerie */
+#overlay-gallery {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 3vh, 32px);
+  overflow: auto;
+  background:
+    radial-gradient(80% 70% at 50% 38%, rgba(48, 38, 18, 0.45), rgba(5, 6, 10, 0.97) 74%),
+    #06070b;
+  animation: go-fade 0.4s ease;
+}
+#overlay-gallery[hidden] { display: none; }
+.gal-inner {
+  width: min(900px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1.2vh, 12px);
+}
+#gal-body { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.gal-head { text-align: center; color: var(--gold-bright); font-family: var(--font-display); font-size: clamp(13px, 1.7vh, 17px); }
+.gal-head small { color: var(--muted); font-family: var(--font-ui); font-size: 0.78em; }
+.gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.gal-tile {
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 6px 8px;
+  text-align: center;
+  background: rgba(18, 21, 29, 0.6);
+  color: var(--muted);
+}
+.gal-tile.got { border: 1px solid var(--gold-dim); background: linear-gradient(180deg, var(--panel-2), var(--panel)); color: var(--text); }
+.gal-ico { font-size: clamp(18px, 2.6vh, 26px); }
+.gal-name { font-family: var(--font-display); font-variant: small-caps; font-size: clamp(12px, 1.4vh, 14px); }
+.gal-tile.got .gal-name { color: var(--gold-bright); }
+.gal-sub { font-size: clamp(10px, 1.15vh, 11.5px); line-height: 1.35; }
+.gal-killers { color: var(--muted); font-size: 12px; align-items: center; }
+.gal-rulers { display: flex; flex-direction: column; gap: 3px; max-height: 24vh; overflow: auto; }
+.gal-ruler {
+  display: flex; justify-content: space-between; gap: 10px;
+  border-bottom: 1px solid var(--line-soft);
+  padding: 3px 2px;
+  font-size: clamp(11.5px, 1.35vh, 13.5px);
+}
+.gal-ruler i { color: var(--gold-bright); }
+.gal-ruler span:last-child { color: var(--muted); }
+#gal-close {
+  font-family: var(--font-display);
+  font-variant: small-caps;
+  letter-spacing: 0.1em;
+  background: linear-gradient(180deg, #26202c, #14131d);
+  color: var(--text);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding: 9px 26px;
+  cursor: pointer;
+}
