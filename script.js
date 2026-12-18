@@ -70,6 +70,18 @@ const CONFIG = {
     merchant: { common: 40, rare: 40, epic: 18, legendary: 2 },
   },
   lootCategory: { weapon: 45, armor: 32, trinket: 23 },
+
+  /* Reich ↔ Dungeon: Kriegsrat vor der Expedition, Beute bei der Heimkehr, Hofaufträge */
+  prepCost: { army: 12, faith: 10, treasury: 12 },   // Reichswerte, die eine Expedition ausrüsten
+  prepCostVoss: 8,         // krumme Bücher (Flag voss_krumm): Rüstkammer billiger
+  prepMinRemain: 5,        // Ausgabe nur, wenn danach mehr als das übrig bleibt (kein 0-Tod)
+  prepGold: 20,            // Reisegeld zusätzlich zur Ausrüstung aus der Rüstkammer
+  blessTurns: 3,           // Ordenssegen: Regeneration zu Beginn jedes Kampfes
+  lastRitesHp: 25,         // Letzte Gnade: einmal pro Run statt Tod zurück auf so viel ❤️
+  ilvaTorches: 3,          // Ilvas Karten: Extra-Fackeln pro Expedition
+  spoils: { normal: 2, elite: 4, boss: 8 },          // Kriegsbeute je Sieg …
+  spoilsMin: 3, spoilsMax: 20,                       // … wird bei Heimkehr ins Reich gegeben
+  questMax: 3,             // gleichzeitig offene Hofaufträge
 };
 
 /* ============================================================
@@ -424,6 +436,84 @@ const STORY_DECK = [
   { id: 'giftprobe', emoji: '🍷', who: 'Mundschenk Talin', text: 'Talin zögert beim Vorkosten des Weins — eine Sekunde zu lang. Dann trinkt er. Nichts passiert. Diesmal.',
     left: { label: 'Alle Küchen durchsuchen', fx: { army: 4, treasury: -6 } }, right: { label: 'Talin belohnen', fx: { treasury: -4, faith: 5, hp: 3 } } },
 
+  /* ---- Hofaufträge: Angebote (Zufalls-Pool) ---- */
+  { id: 'qa_lyra', emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', w: 2, cond: (s) => questOfferable(s, 'q_lyra'),
+    text: '„In den Katakomben finden die Toten keine Ruhe. Nachts klopfen sie an die Krypta des Ordens. Erlöst fünf dieser Kreaturen, Majestät — der Orden wird es nicht vergessen."',
+    left: { label: 'Die Toten sind nicht mein Problem', fx: { faith: -4 } }, right: { label: 'Auftrag: 5 Gegner besiegen', fx: {}, quest: 'q_lyra' } },
+  { id: 'qa_kessra', emoji: '⚔️', who: 'Generalin Kessra', w: 2, cond: (s) => questOfferable(s, 'q_kessra'),
+    text: '„Eure Klinge ist königlich. Aber ist sie scharf? Erschlagt zwei der Abscheulichkeiten dort unten, vor denen sich selbst meine Männer fürchten. Dann folgen sie Euch überallhin."',
+    left: { label: 'Ich muss nichts beweisen', fx: { army: -4 } }, right: { label: 'Auftrag: 2 Elite besiegen', fx: {}, quest: 'q_kessra' } },
+  { id: 'qa_vex', emoji: '⚙️', who: 'Erfinderin Vex', w: 2,
+    cond: (s) => s.cleared.katakomben && !s.cleared.giesserei && questOfferable(s, 'q_vex'),
+    text: '„Der Schmelzofen-Golem trägt einen Kern, der nie erkaltet. Bringt ihn mir, und meine Golems laufen nie wieder Amok. Versprochen. Ziemlich sicher."',
+    left: { label: 'Zu gefährlich', fx: { army: -3 } }, right: { label: 'Auftrag: Schmelzofen-Golem', fx: {}, quest: 'q_vex' } },
+  { id: 'qa_voss', emoji: '🎩', who: 'Schatzmeister Voss', w: 2, cond: (s) => questOfferable(s, 'q_voss'),
+    text: '„Die Krone braucht Gold, das in keinem Buch steht. Bringt aus einer einzigen Expedition hundert Goldstücke mit, und ich zeige Euch, was eine gut geölte Rüstkammer kann."',
+    left: { label: 'Ich bin kein Schatzsucher', fx: { treasury: -3 } }, right: { label: 'Auftrag: 100 🪙 in einer Expedition', fx: {}, quest: 'q_voss' } },
+  { id: 'qa_ilva', emoji: '🗺️', who: 'Kartografin Ilva', w: 2, cond: (s) => questOfferable(s, 'q_ilva'),
+    text: '„Keine Karte reicht tiefer als bis zur dritten Ebene. Steigt hinab bis zur vierten und erzählt mir, was Ihr seht. Jede Einzelheit."',
+    left: { label: 'Später vielleicht', fx: { faith: -3 } }, right: { label: 'Auftrag: Ebene 4 erreichen', fx: {}, quest: 'q_ilva' } },
+  { id: 'qa_pip', emoji: '🤡', who: 'Hofnarr Pip', w: 2, cond: (s) => questOfferable(s, 'q_pip'),
+    text: '„Majestät! Mein nächstes Stück braucht ein echtes Ungeheuer. Eine Truhe mit Zähnen! Erlegt mir eine Mimik, und ich schreibe Euch die Heldenrolle."',
+    left: { label: 'Ich bin kein Requisit', fx: { faith: -3 } }, right: { label: 'Auftrag: eine Mimik erlegen', fx: {}, quest: 'q_pip' } },
+  { id: 'qa_ora', emoji: '🔮', who: 'Sternendeuterin Ora', w: 2,
+    cond: (s) => s.cleared.giesserei && !s.cleared.neonhort && questOfferable(s, 'q_ora'),
+    text: '„Der Drache träumt von Euch, Majestät, so wie Ihr von ihm. Einer von Euch beiden muss aufwachen. Erschlagt ihn, bevor er es tut."',
+    left: { label: 'Träume sind Schäume', fx: { faith: -5 } }, right: { label: 'Auftrag: den Chromdrachen töten', fx: {}, quest: 'q_ora' } },
+
+  /* ---- Hofaufträge: Belohnungen (chainOnly, kommen nach der Heimkehr) ---- */
+  { id: 'lyra_dank', emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', chainOnly: true,
+    text: 'Die Krypta ist still. Lyra legt dir die Hand auf die Stirn. „Der Orden steht in Eurer Schuld. Wählt: Ehre für Euer Haus, oder meine letzte Gnade für jede Eurer Reisen."',
+    left: { label: 'Ehre für das Haus', fx: { faith: 9 } },
+    right: { label: 'Letzte Gnade (einmal pro Run vom Tod zurück)', fx: { faith: 3 }, set: ['lyra_segen'] } },
+  { id: 'kessra_dank', emoji: '⚔️', who: 'Generalin Kessra', chainOnly: true,
+    text: 'Kessra grinst zum ersten Mal, seit du sie kennst. „Die Männer reden von nichts anderem. Sie wollen mit Euch hinab. Oder Ihr gebt ihnen den Sold, den sie verdient haben."',
+    left: { label: 'Sold auszahlen', fx: { army: 9, treasury: -4 } },
+    right: { label: 'Sie sollen mitkommen (Veteranen)', fx: { army: 3 }, set: ['kessra_veteranen'] } },
+  { id: 'vex_kern', emoji: '⚙️', who: 'Erfinderin Vex', chainOnly: true,
+    text: 'Vex hält den glühenden Kern mit einer Zange hoch und lacht wie ein Kind. „Damit laufen meine Golems ewig! Oder Ihr verkauft ihn an Vharan, die zahlen jeden Preis."',
+    left: { label: 'An Vharan verkaufen', fx: { treasury: 12, faith: -4 } },
+    right: { label: 'Bau mir einen Golem (ganzer Run)', fx: { army: 4 }, set: ['vex_golem'] } },
+  { id: 'voss_dank', emoji: '🎩', who: 'Schatzmeister Voss', chainOnly: true,
+    text: 'Voss zählt die Münzen zweimal. „Hundert, und keiner hat sie gesehen." Er lächelt dünn. „Ich kann sie in die Kasse buchen. Oder in Kontakte stecken: Gute Klingen kennen gute Händler."',
+    left: { label: 'In die Kasse', fx: { treasury: 10 } },
+    right: { label: 'Kontakte knüpfen (bessere Rüstkammer)', fx: { treasury: 2 }, set: ['voss_kontakte'] } },
+  { id: 'ilva_karten_card', emoji: '🗺️', who: 'Kartografin Ilva', chainOnly: true,
+    text: 'Ilva zeichnet nach deinen Worten, bis die Kerze heruntergebrannt ist. Eine Karte der vierten Ebene! „Ich kann sie drucken lassen. Oder nur Euch geben: Mit ihr verliert Ihr unten weniger Licht."',
+    left: { label: 'Für alle drucken', fx: { faith: 7, treasury: 3 } },
+    right: { label: `Nur für mich (+${CONFIG.ilvaTorches} 🔥 pro Expedition)`, fx: {}, set: ['ilva_karten'] } },
+  { id: 'pip_mimik', emoji: '🎭', who: 'Hofnarr Pip', chainOnly: true,
+    text: 'Die Mimik steht ausgestopft auf Pips Bühne. Das Stück heißt „Der König und die hungrige Truhe", und das Volk tobt vor Begeisterung.',
+    left: { label: 'Selbst mitspielen', fx: { faith: 6, hp: 8 } },
+    right: { label: 'Anteil am Eintritt (+35 🪙)', fx: { faith: 2, gold: 35 } } },
+  { id: 'ora_prophezeiung', emoji: '🔮', who: 'Sternendeuterin Ora', chainOnly: true,
+    text: 'Ora starrt lange in ihre Kugel, dann zu dir. „Er ist fort, und mit ihm der Traum. Was jetzt kommt, schreibt Ihr selbst."',
+    left: { label: 'Ein Feiertag für alle', fx: { faith: 8, treasury: -4 } },
+    right: { label: 'Ruhig schlafen', fx: { hp: 15 } } },
+
+  /* ---- Hofaufträge: verpasste Fristen ---- */
+  { id: 'lyra_enttaeuscht', emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', chainOnly: true,
+    text: 'Die Toten klopfen lauter. Lyra erwähnt dich in der Messe mit keinem Wort, und das sagt alles.',
+    left: { label: 'Schweigen', fx: { faith: -6 } }, right: { label: 'Öffentlich bedauern', fx: { faith: -3, treasury: -4 } } },
+  { id: 'kessra_spott', emoji: '⚔️', who: 'Generalin Kessra', chainOnly: true,
+    text: 'In den Kasernen lacht man über einen König, der dort unten nicht einmal zwei Ungeheuer findet.',
+    left: { label: 'Ignorieren', fx: { army: -6 } }, right: { label: 'Doppelte Ration ausgeben', fx: { army: -2, treasury: -5 } } },
+  { id: 'vex_frust', emoji: '⚙️', who: 'Erfinderin Vex', chainOnly: true,
+    text: 'Vex\' Werkstatt ist verschlossen. An der Tür ein Zettel: „Bin bei Leuten, die liefern."',
+    left: { label: 'Soll sie gehen', fx: { army: -4 } }, right: { label: 'Ihr Geld nachschicken', fx: { treasury: -6 } } },
+  { id: 'voss_seufzer', emoji: '🎩', who: 'Schatzmeister Voss', chainOnly: true,
+    text: '„Ich hatte mit mehr gerechnet, Majestät." Voss schließt sein Buch eine Spur zu laut.',
+    left: { label: 'Dann eben Steuern', fx: { treasury: 4, faith: -6 } }, right: { label: 'Gürtel enger schnallen', fx: { treasury: -5 } } },
+  { id: 'ilva_verloren', emoji: '🧭', who: 'Ilvas Kompass', chainOnly: true,
+    text: 'Ilva ist allein hinabgestiegen, weil du nicht kamst. Gefunden hat man nur ihren Kompass.',
+    left: { label: 'Trauern', fx: { faith: -4, hp: -3 } }, right: { label: 'Einen Suchtrupp schicken', fx: { army: -6 } } },
+  { id: 'pip_traurig', emoji: '🤡', who: 'Hofnarr Pip', chainOnly: true,
+    text: 'Pips Stück fällt aus. Stattdessen spielt er eine traurige Truhe. Niemand lacht.',
+    left: { label: 'Ihn trösten', fx: { faith: -4 } }, right: { label: 'Das Theater schließen', fx: { faith: -3, treasury: 2 } } },
+  { id: 'ora_dunkel', emoji: '🔮', who: 'Sternendeuterin Ora', chainOnly: true,
+    text: 'Ora hat aufgehört zu schlafen. „Er sieht mich, Majestät. Er sieht uns alle."',
+    left: { label: 'Wachen verdoppeln', fx: { army: 4, hp: -5 } }, right: { label: 'Ein Schlaftrunk für sie', fx: { hp: -3, treasury: -4 } } },
+
   /* Portale — Übergang in den Dungeon-Modus */
   { id: 'portal_katakomben', emoji: '🌀', who: 'Riss im Fundament', portal: 'katakomben', w: 4,
     cond: (s) => !s.cleared.katakomben && s.day >= 3,
@@ -452,6 +542,46 @@ const DEATHS = {
   hp_story:      { skull: '🥀', title: 'Entkräftet', r: 'Die Bürde der Krone zehrte dich auf. Eines Morgens blieb der Thron einfach leer.' },
   hp_combat:     { skull: '💀', title: 'Erschlagen', r: '' },
   darkness:      { skull: '🌑', title: 'Von der Dunkelheit verschlungen', r: 'Die letzte Fackel verlosch. Was dann kam, hatte keine Augen — es brauchte keine.' },
+};
+
+/* ============================================================
+   CONTENT — Reich ↔ Dungeon: Begleiter und Hofaufträge
+   Begleiter kommen aus dem Heer (Kriegsrat vor jeder Expedition).
+   Welcher kommt, entscheiden Story-Flags: der beste verfügbare gewinnt.
+   fights: Anzahl Kämpfe, danach zieht er ab · 0 = bleibt den ganzen Run.
+   ============================================================ */
+const COMPANIONS = {
+  soeldner:  { id: 'soeldner', name: 'Söldnertrupp', emoji: '🪖', min: 3, max: 5, guard: 0, fights: 4,
+    intro: 'Söldnerführer Dregg bietet dir ein Dutzend Klingen an. „Vier Gefechte, dann wollen meine Leute nach Hause."' },
+  sella:     { id: 'sella', name: 'Sellas Garde', emoji: '🗺️', min: 4, max: 6, guard: 1, fights: 5,
+    intro: 'Kriegsrätin Sella stellt dir einen Trupp der Garde zur Seite. „Aldric hätte sie verweichlicht. Ich nicht."' },
+  golem:     { id: 'golem', name: 'Dampfgolem', emoji: '🦾', min: 2, max: 4, guard: 5, fights: 5,
+    intro: 'Vex schiebt einen ihrer Dampfgolems vor. „Er schlägt nicht hart, aber er steht vor Euch wie eine Mauer."' },
+  veteranen: { id: 'veteranen', name: 'Kessras Veteranen', emoji: '⚔️', min: 5, max: 7, guard: 2, fights: 6,
+    intro: 'Generalin Kessra hält Wort: Ihre Veteranen, die du in der Tiefe erprobt hast, folgen dir erneut.' },
+  aldric:    { id: 'aldric', name: 'Hauptmann Aldric', emoji: '💂', min: 6, max: 9, guard: 2, fights: 0,
+    intro: 'Aldric gürtet sein Schwert. „Ich habe Euch Treue geschworen. Die gilt auch unter der Erde."' },
+};
+
+/* Hofaufträge: Figuren am Hof schicken dich mit einem Ziel in die Tiefe.
+   goal.type: slay (n Siege) · elite (n Elite-Siege) · boss (Boss eines Dungeons) ·
+              hunt (bestimmter Gegner) · deep (Ebene n erreichen) · gold (n Gold in einer Expedition)
+   Erfüllt → bei der Heimkehr folgt die done-Karte, abgelaufen → die fail-Karte. */
+const QUESTS = {
+  q_lyra:   { id: 'q_lyra', giver: 'Lyra', emoji: '👩‍🦳', title: 'Die Ruhelosen', goal: { type: 'slay', n: 5 }, days: 14,
+    done: 'lyra_dank', fail: 'lyra_enttaeuscht' },
+  q_kessra: { id: 'q_kessra', giver: 'Kessra', emoji: '⚔️', title: 'Klingenprobe', goal: { type: 'elite', n: 2 }, days: 16,
+    done: 'kessra_dank', fail: 'kessra_spott' },
+  q_vex:    { id: 'q_vex', giver: 'Vex', emoji: '⚙️', title: 'Ein Herz aus Glut', goal: { type: 'boss', dungeon: 'giesserei', n: 1 }, days: 22,
+    done: 'vex_kern', fail: 'vex_frust' },
+  q_voss:   { id: 'q_voss', giver: 'Voss', emoji: '🎩', title: 'Tiefe Taschen', goal: { type: 'gold', n: 100 }, days: 14,
+    done: 'voss_dank', fail: 'voss_seufzer' },
+  q_ilva:   { id: 'q_ilva', giver: 'Ilva', emoji: '🗺️', title: 'Karten der Tiefe', goal: { type: 'deep', n: 4 }, days: 12,
+    done: 'ilva_karten_card', fail: 'ilva_verloren' },
+  q_pip:    { id: 'q_pip', giver: 'Pip', emoji: '🤡', title: 'Ein Ungeheuer für die Bühne', goal: { type: 'hunt', enemy: 'mimic', n: 1 }, days: 20,
+    done: 'pip_mimik', fail: 'pip_traurig' },
+  q_ora:    { id: 'q_ora', giver: 'Ora', emoji: '🔮', title: 'Der Traum des Drachen', goal: { type: 'boss', dungeon: 'neonhort', n: 1 }, days: 26,
+    done: 'ora_prophezeiung', fail: 'ora_dunkel' },
 };
 
 /* ============================================================
@@ -578,6 +708,8 @@ function initState() {
     cleared: {},
     flags: {},           // gesetzte Story-Flags (Dialogpfad-Freischaltungen)
     pending: [],         // eingeplante Folgekarten: {id, day}
+    quests: [],          // offene Hofaufträge: {id, progress, deadline, done}
+    prep: null,          // laufender Kriegsrat vor einer Expedition
     seen: {},            // bereits gespielte once-Karten
     lastStoryId: null,
     chronicle: [],
@@ -603,7 +735,7 @@ function bindDom() {
     'intent-main', 'intent-desc', 'enemy-portrait', 'enemy-name', 'enemy-tag', 'enemy-hp-fill',
     'enemy-hp-ghost', 'enemy-hp-text', 'enemy-chips', 'combat-log', 'hint-bar',
     'overlay-gameover', 'go-skull', 'go-title', 'go-reason', 'go-stats', 'restart-btn', 'fx-layer',
-    'overlay-tutorial', 'tut-start-btn', 'help-btn', 'sound-btn']
+    'overlay-tutorial', 'tut-start-btn', 'help-btn', 'sound-btn', 'quest-wrap', 'quest-list', 'dquest-list']
     .forEach(id => { el[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = $(id); });
 }
 
@@ -669,7 +801,7 @@ function calcStats() {
   return {
     min: p.weapon.min + run.dmg,
     max: p.weapon.max + run.dmg,
-    block: CONFIG.baseBlock + p.armor.block + run.block,
+    block: CONFIG.baseBlock + p.armor.block + run.block + companionGuard(),
     crit: p.weapon.crit + (p.trinket && p.trinket.crit ? p.trinket.crit : 0) + run.crit,
   };
 }
@@ -747,6 +879,8 @@ function renderStoryPanel() {
         : '<span class="st open">offen</span>';
     return `<div class="dstat">${d.emoji} ${d.name} ${st}</div>`;
   }).join('');
+  el.questWrap.hidden = !state.quests.length;
+  el.questList.innerHTML = questListHtml();
 }
 
 function renderDungeonPanel() {
@@ -761,7 +895,14 @@ function renderDungeonPanel() {
   if (d.run.dmg) buffs.push(`<span class="chip buff">⚔️ +${d.run.dmg} Schaden (Run)</span>`);
   if (d.run.block) buffs.push(`<span class="chip buff">🛡️ +${d.run.block} Block (Run)</span>`);
   if (d.run.crit) buffs.push(`<span class="chip buff">🎯 +${Math.round(d.run.crit * 100)} % Crit (Run)</span>`);
+  if (d.companion) {
+    const cd = COMPANIONS[d.companion.id];
+    buffs.push(`<span class="chip buff" title="${cd.min}–${cd.max} Schaden pro Runde${cd.guard ? `, +${cd.guard} Block` : ''}">${cd.emoji} ${cd.name} (${d.companion.fightsLeft === null ? 'ganzer Run' : `noch ${d.companion.fightsLeft} Kämpfe`})</span>`);
+  }
+  if (d.blessing) buffs.push(`<span class="chip buff" title="${blessingDesc(d.blessing)}">🙏 ${d.blessing.name}${d.blessing.lastRites && d.lastRitesUsed ? ' (Gnade verbraucht)' : ''}</span>`);
+  if (d.spoils) buffs.push(`<span class="chip neutral">🎒 Kriegsbeute ${Math.min(d.spoils, CONFIG.spoilsMax)}</span>`);
   el.runbuffList.innerHTML = buffs.length ? `<div class="chip-row">${buffs.join('')}</div>` : '';
+  el.dquestList.innerHTML = questListHtml();
   const noReturn = d.level >= d.def.levels - 1;
   el.retreatBtn.disabled = state.mode !== 'DUNGEON' || noReturn;
   el.retreatBtn.textContent = noReturn ? '🚪 Kein Zurück mehr' : '🏳️ Rückzug zur Burg';
@@ -982,10 +1123,12 @@ function makeStoryCard(def) {
       state.day++;
       state.chronicle.push({ day: state.day - 1, text: `${def.who}: <b>${side.label}</b>` });
       if (def.once) state.seen[def.id] = true;
+      questExpiry();
+      if (side.quest) acceptQuest(side.quest);
       if (side.set) side.set.forEach(f => { state.flags[f] = true; });
       if (side.follow) side.follow.forEach(([fid, min, max]) =>
         state.pending.push({ id: fid, day: state.day + rndInt(min, max) }));
-      if (side.enter) { enterDungeon(side.enter); return; }
+      if (side.enter) { startPrep(side.enter); return; }
       let death = applyStoryFx(side.fx || {});
       if (!death) death = applyStoryFx(dailyDriftFx());
       renderContext();
@@ -1020,7 +1163,9 @@ function enterDungeon(id) {
   state.dungeon = {
     def, level: 0, torches: CONFIG.torchStart, steps: 0,
     run: { dmg: 0, block: 0, crit: 0 },
+    spoils: 0, goldStart: state.stats.goldEarned, lastRitesUsed: false,
   };
+  applyPrep(state.dungeon);
   state.mode = 'DUNGEON';
   state.chronicle.push({ day: state.day, text: `Expedition in ${def.name} begonnen.` });
   Sound.play('portal');
@@ -1042,7 +1187,7 @@ function consumeTorch() {
     floatNum($('res-hp'), `−${CONFIG.darkDmg}`, 'dmg');
     shake();
     toast(`🌑 Die Dunkelheit nagt an dir (−${CONFIG.darkDmg} ❤️)`);
-    if (state.res.hp <= 0) { gameOver(DEATHS.darkness); return false; }
+    if (state.res.hp <= 0 && !tryLastRites()) { gameOver(DEATHS.darkness); return false; }
   }
   renderDungeonPanel();
   renderResources();
@@ -1054,6 +1199,8 @@ function dungeonContinue(introText = null) {
   const d = state.dungeon;
   if (!d) return;
   state.mode = 'DUNGEON';
+  questEvent('depth', { level: d.level });
+  questEvent('gold', { amount: runGold() });
   renderContext();
   const next = d.level + 1;
   if (next >= d.def.levels) {
@@ -1231,7 +1378,7 @@ function makeRoomCard(type, saved = {}) {
           shake(true); playerHitFx();
           toast(`🩸 Abgerutscht! −${CONFIG.trapDmg} ❤️`);
           renderResources();
-          if (state.res.hp <= 0) { gameOver(DEATHS.hp_story); return; }
+          if (state.res.hp <= 0 && !tryLastRites()) { gameOver(DEATHS.hp_story); return; }
           dungeonContinue();
         } else {
           toast('🤸 Sauber gelandet!');
@@ -1360,7 +1507,7 @@ function retreat() {
   state.mode = 'STORY';
   renderContext(); renderLeft();
   toast('🏳️ Du kehrst zur Burg zurück. Die Beute bleibt dein.');
-  dealCard(makeStoryCard(drawStoryDef()));
+  finishExpedition(d);
 }
 
 function dungeonVictory() {
@@ -1380,7 +1527,307 @@ function dungeonVictory() {
   state.mode = 'STORY';
   renderContext(); renderLeft();
   toast(`🏆 ${name} bezwungen! Das Reich jubelt.`, 3200);
-  dealCard(makeStoryCard(drawStoryDef()));
+  finishExpedition(d);
+}
+
+/* ============================================================
+   REICH ↔ DUNGEON — Kriegsrat, Begleiter, Segen, Heimkehr, Hofaufträge
+   Vor jeder Expedition rüstet das Reich dich aus (Armee → Begleiter,
+   Orden → Segen, Schatz → Ausrüstung). Siege bringen Kriegsbeute, die bei
+   der Heimkehr ins Reich fließt. Hofaufträge geben Dungeon-Ziele, deren
+   Belohnungen Flags setzen, die wiederum bessere Begleiter/Segen freischalten.
+   ============================================================ */
+const RES_LABEL = { army: '🛡️ Armee', faith: '🙏 Orden', treasury: '💰 Schatz', hp: '❤️ Leben' };
+const PREP_STEPS = ['army', 'faith', 'treasury'];
+
+/** Bester verfügbarer Begleiter laut Story-Flags. */
+function availableCompanion() {
+  const f = state.flags;
+  if (f.aldric_loyal) return COMPANIONS.aldric;
+  if (f.kessra_veteranen) return COMPANIONS.veteranen;
+  if (f.vex_golem || f.golems_gebaut) return COMPANIONS.golem;
+  if (f.aldric_weg) return COMPANIONS.sella;
+  return COMPANIONS.soeldner;
+}
+/** Kampfeinsätze eines Begleiters; null = ganzer Run. */
+function companionFights(def) {
+  if (def.id === 'golem' && state.flags.vex_golem) return null;
+  return def.fights || null;
+}
+function companionGuard() {
+  const d = state.dungeon;
+  return d && d.companion ? COMPANIONS[d.companion.id].guard : 0;
+}
+
+function makeBlessing() {
+  const f = state.flags;
+  const b = f.kathedrale_gebaut
+    ? { name: 'Neonglas-Segen', regen: 4, focus: 1 }
+    : { name: 'Segen des Ordens', regen: 3, focus: 0 };
+  if (f.lyra_segen) { b.lastRites = true; b.name += ' · Letzte Gnade'; }
+  return b;
+}
+function blessingDesc(b) {
+  return `🌿 ${b.regen} Regeneration für ${CONFIG.blessTurns} Runden zu Beginn jedes Kampfes`
+    + (b.focus ? `, +${b.focus} ⚡ Fokus` : '')
+    + (b.lastRites ? ', einmal pro Run Rettung vor dem Tod' : '');
+}
+const prepCost = (key) => key === 'treasury' && state.flags.voss_krumm ? CONFIG.prepCostVoss : CONFIG.prepCost[key];
+
+/** Portal angenommen: drei Kriegsrats-Karten, danach geht es hinab. */
+function startPrep(dungeonId) {
+  state.prep = { dungeonId, step: 0, companion: null, blessing: null };
+  dealCard(makePrepCard(0));
+}
+
+function makePrepCard(step) {
+  const pr = state.prep;
+  const def = dungeonById(pr.dungeonId);
+  const key = PREP_STEPS[step];
+  const cost = prepCost(key);
+  let c;
+  if (key === 'army') {
+    const comp = availableCompanion();
+    const fights = companionFights(comp);
+    c = {
+      emoji: comp.emoji, title: `Kriegsrat: ${comp.name}`,
+      text: `${comp.intro} (${comp.min}–${comp.max} Schaden pro Runde${comp.guard ? `, +${comp.guard} Block` : ''}, ${fights ? `${fights} Kämpfe` : 'ganzer Run'})`,
+      left: 'Allein gehen', right: `${comp.name} mitnehmen (−${cost} 🛡️)`,
+      apply() { pr.companion = comp.id; toast(`${comp.emoji} ${comp.name} schließt sich dir an.`); },
+    };
+  } else if (key === 'faith') {
+    const b = makeBlessing();
+    c = {
+      emoji: '👩‍🦳', title: `Kriegsrat: ${b.name}`,
+      text: `Lyra hebt die Hände über dich. „Der Orden geht mit Euch hinab, wenn Ihr ihn lasst." ${blessingDesc(b)}.`,
+      left: 'Ohne Segen gehen', right: `Segen empfangen (−${cost} 🙏)`,
+      apply() { pr.blessing = b; toast(`🙏 ${b.name} liegt auf dir.`); },
+    };
+  } else {
+    const better = !!state.flags.voss_kontakte;
+    c = {
+      emoji: '🎩', title: 'Kriegsrat: Die Rüstkammer',
+      text: `Voss öffnet die Rüstkammer${state.flags.voss_krumm ? ' und zwinkert: „Die Bücher geben mehr her, als man denkt."' : '.'} „Ein Stück ${better ? 'aus meinen besonderen Quellen' : 'aus dem Bestand'} und ${CONFIG.prepGold} Gold Reisegeld. Die Schatzkammer zahlt."`,
+      left: 'Mit eigenem Beutel gehen', right: `Ausrüsten lassen (−${cost} 💰)`,
+      apply() {
+        const item = rollGearLoot(better ? 'elite' : 'chest');
+        let gold = CONFIG.prepGold;
+        if (state.player.inventory.length < CONFIG.inventorySize) {
+          takeToInventory(item);
+          toast(`🎒 ${item.def.name} und ${gold} 🪙 aus der Rüstkammer`);
+        } else {
+          gold += itemValue(item);
+          toast(`🎒 Inventar voll, Voss zahlt den Wert aus: +${gold} 🪙`);
+        }
+        state.player.gold += gold;
+      },
+    };
+  }
+  return {
+    kind: 'prep', save: { kind: 'prep', step },
+    emoji: c.emoji, title: c.title, text: c.text,
+    caption: `Kriegsrat vor ${def.name} · ${step + 1}/3`,
+    labels: { left: c.left, right: c.right, up: '', down: '' },
+    preview: { left: [], right: [key] },
+    canSwipe(dir) {
+      if (dir === 'right' && state.res[key] - cost <= CONFIG.prepMinRemain) return `Zu wenig ${RES_LABEL[key]} für diese Ausgabe.`;
+      return true;
+    },
+    onResolve(dir) {
+      if (dir === 'right') {
+        state.res[key] = clamp(state.res[key] - cost, 0, 100);
+        floatNum($(`res-${key}`), `−${cost}`, 'dmg');
+        Sound.play('coin');
+        c.apply();
+        renderResources(); renderLeft();
+      }
+      if (step < PREP_STEPS.length - 1) { pr.step = step + 1; dealCard(makePrepCard(step + 1)); }
+      else enterDungeon(pr.dungeonId);
+    },
+  };
+}
+
+/** Überträgt den Kriegsrat auf die frische Expedition (aufgerufen von enterDungeon). */
+function applyPrep(d) {
+  const pr = state.prep;
+  state.prep = null;
+  d.companion = pr && pr.companion ? { id: pr.companion, fightsLeft: companionFights(COMPANIONS[pr.companion]) } : null;
+  d.blessing = pr ? pr.blessing : null;
+  if (state.flags.ilva_karten) d.torches += CONFIG.ilvaTorches;
+}
+
+/** Begleiter schlägt nach dem Spielerzug zu (Gegner-Block fängt ab). */
+function companionAct() {
+  const d = state.dungeon, c = state.combat;
+  if (!d || !d.companion || !c) return false;
+  const comp = COMPANIONS[d.companion.id], en = c.enemy;
+  let dmg = rndInt(comp.min, comp.max);
+  let absorbed = 0;
+  if (en.block > 0) { absorbed = Math.min(en.block, dmg); en.block -= absorbed; dmg -= absorbed; }
+  en.hp = Math.max(0, en.hp - dmg);
+  if (dmg > 0) floatNum(el.enemyPortrait, `−${dmg}`, 'dmg');
+  log(`${comp.emoji} ${comp.name} greift ein: <span class="dmg">${dmg}</span>${absorbed ? ` <span class="info">(${absorbed} geblockt)</span>` : ''}.`);
+  return true;
+}
+
+/** Ordenssegen zu Kampfbeginn. */
+function applyBlessingToCombat() {
+  const d = state.dungeon, c = state.combat;
+  if (!d || !d.blessing || !c) return;
+  const b = d.blessing;
+  addStatus(c.pStatuses, 'regen', b.regen, CONFIG.blessTurns);
+  if (b.focus) gainFocus(b.focus);
+}
+
+/** Letzte Gnade: einmal pro Run statt des Todes zurück ins Leben. */
+function tryLastRites() {
+  const d = state.dungeon;
+  if (!d || !d.blessing || !d.blessing.lastRites || d.lastRitesUsed) return false;
+  d.lastRitesUsed = true;
+  state.res.hp = CONFIG.lastRitesHp;
+  Sound.play('heal');
+  floatNum($('res-hp'), `+${CONFIG.lastRitesHp}`, 'heal');
+  log('🕊️ <span class="heal">Letzte Gnade!</span> Lyras Segen reißt dich zurück ins Leben.');
+  toast('🕊️ Letzte Gnade! Lyras Segen reißt dich zurück ins Leben.', 2800);
+  renderResources();
+  return true;
+}
+
+/** Nach jedem gewonnenen Kampf im Dungeon: Beute, Auftragsfortschritt, Söldnervertrag. */
+function onCombatWon(c) {
+  const d = state.dungeon;
+  if (!d) return;
+  d.spoils = (d.spoils || 0) + (c.boss ? CONFIG.spoils.boss : c.elite ? CONFIG.spoils.elite : CONFIG.spoils.normal);
+  questEvent('kill', { enemyId: c.enemy.def.id, elite: c.elite, boss: c.boss, dungeonId: d.def.id });
+  questEvent('gold', { amount: runGold() });
+  const comp = d.companion;
+  if (comp && comp.fightsLeft !== null) {
+    comp.fightsLeft--;
+    if (comp.fightsLeft <= 0) {
+      const def = COMPANIONS[comp.id];
+      log(`${def.emoji} ${def.name} hat genug gekämpft und zieht ab.`);
+      state.chronicle.push({ day: state.day, text: `${def.name} kehrt zur Burg zurück.` });
+      d.companion = null;
+    }
+  }
+}
+const runGold = () => state.dungeon ? state.stats.goldEarned - (state.dungeon.goldStart || 0) : 0;
+
+/** Heimkehr (Sieg oder Rückzug): Aufträge abrechnen, Beute verteilen, dann weiter im Story-Deck. */
+function finishExpedition(d) {
+  const qs = state.quests;
+  qs.filter(q => q.done).forEach(q => {
+    const def = QUESTS[q.id];
+    state.pending.push({ id: def.done, day: state.day });
+    state.flags[`${q.id}_fertig`] = true;
+    state.chronicle.push({ day: state.day, text: `Hofauftrag erfüllt: <b>${def.title}</b> (${def.giver})` });
+  });
+  state.quests = qs.filter(q => !q.done);
+  if (d && d.spoils > 0) {
+    const amount = clamp(d.spoils, CONFIG.spoilsMin, CONFIG.spoilsMax);
+    const keys = ['army', 'faith', 'treasury'].sort((a, b) => state.res[a] - state.res[b]).slice(0, 2);
+    dealCard(makeHomecomingCard({ amount, keys }));
+  } else {
+    dealCard(makeStoryCard(drawStoryDef()));
+  }
+}
+
+const SPOILS_USE = {
+  army: 'Waffen und Sold für die Garde',
+  faith: 'Reliquien und Opfergaben für den Orden',
+  treasury: 'Gold und Edelsteine in die Schatzkammer',
+};
+/** Kriegsbeute geht an einen der beiden niedrigsten Reichswerte (gekappt wie der Boss-Triumph). */
+function makeHomecomingCard(h) {
+  const [k1, k2] = h.keys;
+  const gain = (k) => Math.max(0, Math.min(h.amount, CONFIG.bossReturnCap - Math.round(state.res[k])));
+  return {
+    kind: 'homecoming', save: { kind: 'homecoming', amount: h.amount, keys: h.keys },
+    emoji: '🎒', title: 'Heimkehr mit Beute',
+    text: `Die Packpferde ächzen unter der Kriegsbeute aus der Tiefe. ${SPOILS_USE[k1]} oder ${SPOILS_USE[k2]}? Der Hof wartet auf dein Wort.`,
+    caption: `Kriegsbeute ${h.amount} · zurück auf der Burg`,
+    labels: { left: `${RES_LABEL[k1]} +${gain(k1)}`, right: `${RES_LABEL[k2]} +${gain(k2)}`, up: '', down: '' },
+    preview: { left: [k1], right: [k2] },
+    onResolve(dir) {
+      const k = dir === 'left' ? k1 : k2;
+      const g = gain(k);
+      state.res[k] = clamp(state.res[k] + g, 0, 100);
+      if (g) floatNum($(`res-${k}`), `+${g}`, 'heal');
+      Sound.play('coin');
+      state.chronicle.push({ day: state.day, text: `Kriegsbeute an ${RES_LABEL[k]} (+${g})` });
+      renderResources();
+      dealCard(makeStoryCard(drawStoryDef()));
+    },
+  };
+}
+
+/* ---- Hofaufträge ---- */
+function questOfferable(s, id) {
+  const qs = s.quests || [];
+  return s.day >= 3 && !s.cleared.neonhort && !s.flags[`${id}_fertig`]
+    && !qs.some(q => q.id === id) && qs.length < CONFIG.questMax;
+}
+
+function acceptQuest(id) {
+  const def = QUESTS[id];
+  if (!def || state.quests.some(q => q.id === id)) return;
+  state.quests.push({ id, progress: 0, deadline: state.day + def.days, done: false });
+  state.chronicle.push({ day: state.day, text: `Hofauftrag angenommen: <b>${def.title}</b>` });
+  toast(`📜 Hofauftrag: ${def.title} (${def.days} Tage)`, 2600);
+}
+
+/** Fortschritt melden. type: kill {enemyId, elite, boss, dungeonId} · depth {level} · gold {amount} */
+function questEvent(type, info) {
+  for (const q of state.quests) {
+    if (q.done) continue;
+    const g = QUESTS[q.id].goal;
+    if (type === 'kill') {
+      if (g.type === 'slay') q.progress++;
+      else if (g.type === 'elite' && info.elite) q.progress++;
+      else if (g.type === 'boss' && info.boss && g.dungeon === info.dungeonId) q.progress++;
+      else if (g.type === 'hunt' && info.enemyId === g.enemy) q.progress++;
+    } else if (type === 'depth' && g.type === 'deep') q.progress = Math.max(q.progress, info.level);
+    else if (type === 'gold' && g.type === 'gold') q.progress = Math.max(q.progress, info.amount);
+    if (q.progress >= g.n) {
+      q.done = true;
+      Sound.play('victory');
+      toast(`📜 Hofauftrag erfüllt: ${QUESTS[q.id].title}. Berichte bei Hofe!`, 3000);
+    }
+  }
+}
+
+/** Abgelaufene Fristen: Enttäuschungs-Karte wird sofort fällig. */
+function questExpiry() {
+  const expired = state.quests.filter(q => !q.done && state.day > q.deadline);
+  expired.forEach(q => {
+    const def = QUESTS[q.id];
+    state.pending.push({ id: def.fail, day: state.day });
+    state.flags[`${q.id}_fertig`] = true;
+    state.chronicle.push({ day: state.day, text: `Hofauftrag verfallen: ${def.title}` });
+  });
+  if (expired.length) state.quests = state.quests.filter(q => !expired.includes(q));
+}
+
+function questGoalText(q) {
+  const g = QUESTS[q.id].goal;
+  const p = Math.min(q.progress, g.n);
+  switch (g.type) {
+    case 'slay': return `Gegner besiegt ${p}/${g.n}`;
+    case 'elite': return `Elite besiegt ${p}/${g.n}`;
+    case 'boss': return `Besiege ${BOSSES[dungeonById(g.dungeon).boss].name}`;
+    case 'hunt': return `Erlege: ${ENEMIES[g.enemy].name}`;
+    case 'deep': return `Tiefste Ebene ${p}/${g.n}`;
+    case 'gold': return `Gold in einer Expedition ${p}/${g.n}`;
+  }
+  return '';
+}
+function questListHtml() {
+  return state.quests.map(q => {
+    const def = QUESTS[q.id];
+    const sub = q.done ? '✅ erfüllt, bei Hofe berichten' : `${questGoalText(q)} · noch ${Math.max(0, q.deadline - state.day)} Tage`;
+    return `<div class="quest${q.done ? ' done' : ''}"><span class="quest-ico">${def.emoji}</span><div class="quest-body">`
+      + `<div class="quest-title">${def.title}</div><div class="quest-sub">${sub}</div></div></div>`;
+  }).join('');
 }
 
 /* ============================================================
@@ -1400,9 +1847,11 @@ function startCombat(enemy, { elite = false, boss = false, affix = null, after =
     log: [],
   };
   state.mode = 'COMBAT';
+  applyBlessingToCombat();
   announceIntent();
   renderContext(); renderLeft();
   log(`⚔️ <span class="info">${enemy.def.name}</span> stellt sich dir entgegen${affix ? ` (<span class="crit">${affix.name}</span>)` : ''}!`);
+  if (state.dungeon && state.dungeon.blessing) log(`🙏 <span class="heal">${state.dungeon.blessing.name}</span> umgibt dich.`);
   shake();
   dealCard(makeCombatCard());
 }
@@ -1741,6 +2190,7 @@ async function combatAction(dir) {
     c.combo = 0;
     gainFocus(1);
   }
+  if (en.hp > 0) companionAct();
 
   renderCombatPanel(); renderLeft(); renderPips(); renderResources();
   if (en.hp <= 0) { await victory(); return; }
@@ -1748,13 +2198,13 @@ async function combatAction(dir) {
   await wait(CONFIG.enemyDelayMs);
   await enemyTurn();
   renderCombatPanel(); renderResources(); renderLeft();
-  if (state.res.hp <= 0) { combatDeath(); return; }
+  if (state.res.hp <= 0 && !tryLastRites()) { combatDeath(); return; }
   if (en.hp <= 0) { await victory(); return; }
 
   await wait(CONFIG.tickDelayMs);
   tickStatuses();
   renderCombatPanel(); renderResources(); renderLeft();
-  if (state.res.hp <= 0) { combatDeath(); return; }
+  if (state.res.hp <= 0 && !tryLastRites()) { combatDeath(); return; }
   if (en.hp <= 0) { await victory(); return; }
 
   c.round++;
@@ -1784,6 +2234,7 @@ async function victory() {
   floatNum(el.enemyPortrait, '💀', 'crit');
   if (p.trinket && p.trinket.id === 'herzstein') healPlayer(5, '(Herzstein)');
   toast(`🏆 ${en.def.name} besiegt! +${gold} 🪙`);
+  onCombatWon(c);
   renderLeft();
   await wait(650);
 
@@ -2044,11 +2495,14 @@ function persist() {
         potions: p.potions.map(x => x ? x.id : null), inventory: p.inventory.map(itemToSave),
       },
       cleared: state.cleared, flags: state.flags, pending: state.pending, seen: state.seen,
+      quests: state.quests, prep: state.prep,
       lastStoryId: state.lastStoryId, chronicle: state.chronicle.slice(-40), stats: state.stats, view: state.view,
       dungeon: state.dungeon ? {
         defId: state.dungeon.def.id, level: state.dungeon.level, torches: state.dungeon.torches,
         steps: state.dungeon.steps, run: state.dungeon.run,
         offers: state.dungeon.offers ? state.dungeon.offers.map(offerToSave) : null,
+        companion: state.dungeon.companion, blessing: state.dungeon.blessing, spoils: state.dungeon.spoils,
+        goldStart: state.dungeon.goldStart, lastRitesUsed: state.dungeon.lastRitesUsed,
       } : null,
       combat: state.combat ? combatToSave(state.combat) : null,
       reward: state.reward ? { queue: state.reward.queue.map(itemToSave), after: afterTag(state.reward.after) } : null,
@@ -2076,12 +2530,16 @@ function loadSave() {
     pl.potions = P.potions.map(id => id ? potionById(id) : null);
     pl.inventory = P.inventory.map(itemFromSave).filter(Boolean);
     state.cleared = snap.cleared; state.flags = snap.flags; state.pending = snap.pending; state.seen = snap.seen;
+    state.quests = snap.quests || []; state.prep = snap.prep || null;
     state.lastStoryId = snap.lastStoryId; state.chronicle = snap.chronicle; state.stats = snap.stats;
     if (snap.dungeon) {
       state.dungeon = {
         def: dungeonById(snap.dungeon.defId), level: snap.dungeon.level, torches: snap.dungeon.torches,
         steps: snap.dungeon.steps, run: snap.dungeon.run,
         offers: snap.dungeon.offers ? snap.dungeon.offers.map(offerFromSave) : undefined,
+        companion: snap.dungeon.companion || null, blessing: snap.dungeon.blessing || null,
+        spoils: snap.dungeon.spoils || 0, goldStart: snap.dungeon.goldStart ?? state.stats.goldEarned,
+        lastRitesUsed: !!snap.dungeon.lastRitesUsed,
       };
     }
     if (snap.combat) state.combat = combatFromSave(snap.combat);
@@ -2104,6 +2562,8 @@ function rebuildCard(view) {
     case 'boss': dealCard(makeBossCard()); break;
     case 'combat': dealCard(makeCombatCard()); break;
     case 'loot': dealCard(makeLootCard(state.reward.queue[0])); break;
+    case 'prep': dealCard(state.prep ? makePrepCard(v.step || 0) : makeStoryCard(drawStoryDef())); break;
+    case 'homecoming': dealCard(makeHomecomingCard({ amount: v.amount, keys: v.keys })); break;
     default: dealCard(makeStoryCard(storyDefById(v.id) || storyDefById(state.lastStoryId) || drawStoryDef('mutter'))); break;
   }
 }
@@ -2328,6 +2788,9 @@ window.__kk = {
   reload: () => { initState(); return loadSave(); },
   raw: () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } },
   clearSave, hasSave,
+  prep: (id) => startPrep(id),
+  quest: (id) => { acceptQuest(id); renderContext(); },
+  flag: (f, on = true) => { state.flags[f] = on; },
   sound: (on) => { Sound.setEnabled(on); updateSoundBtn(); },
 };
 
