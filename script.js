@@ -88,27 +88,40 @@ const CONFIG = {
   spoils: { normal: 2, elite: 4, boss: 8 },          // Kriegsbeute je Sieg …
   spoilsMin: 3, spoilsMax: 20,                       // … wird bei Heimkehr ins Reich gegeben
   questMax: 3,             // gleichzeitig offene Hofaufträge
+  // Dungeon-Varianz
+  eliteRelicChance: 0.5,   // Chance auf Reliktwahl nach Elite-Sieg (Boss: immer)
+  phoenixHp: 30,           // Phönixfeder: so viele ❤️ nach dem Wiederaufstehen
+  abyssBossEvery: 5,       // Endloser Abgrund: alle n Ebenen ein Boss
+  abyssHpBase: 1.1,        // Gegner-Skalierung im Abgrund: Basis + Schritt × Tiefe
+  abyssHpStep: 0.06,
+  abyssDmgBase: 1.05,
+  abyssDmgStep: 0.04,
+  abyssDescendTorches: 4,  // Fackeln beim Weiterklettern nach einem Abgrund-Boss
+  abyssBossHp: 180,        // Abgrund-Boss: HP auf Stufe 1 …
+  abyssBossHpStep: 45,     // … plus so viel je weiterer Stufe
+  abyssBossDmg: { skelettkoenig: 1.4, schmelzgolem: 1.15, chromdrache: 1.0 },
+  abyssBossDmgStep: 0.08,
 };
 
 /* ============================================================
    CONTENT — Items
    ============================================================ */
 const WEAPONS = [
-  { id: 'rostschwert', name: 'Rostiges Schwert', emoji: '🗡️', rarity: 'common', min: 5, max: 8, crit: 0.10,
+  { id: 'rostschwert', tags: ['klinge'], name: 'Rostiges Schwert', emoji: '🗡️', rarity: 'common', min: 5, max: 8, crit: 0.10,
     special: { name: 'Entschlossener Hieb', cost: 3, type: 'mult', mult: 1.5, desc: '150 % Schaden' } },
-  { id: 'gassendolch', name: 'Gassendolch', emoji: '🔪', rarity: 'common', min: 4, max: 6, crit: 0.25,
+  { id: 'gassendolch', tags: ['dolch', 'gift'], name: 'Gassendolch', emoji: '🔪', rarity: 'common', min: 4, max: 6, crit: 0.25,
     special: { name: 'Giftklinge', cost: 3, type: 'poison', v: 5, turns: 3, desc: 'Angriff + 5 Gift (3 Runden)' } },
-  { id: 'kriegshammer', name: 'Kriegshammer', emoji: '🔨', rarity: 'rare', min: 8, max: 13, crit: 0.10,
+  { id: 'kriegshammer', tags: ['wucht'], name: 'Kriegshammer', emoji: '🔨', rarity: 'rare', min: 8, max: 13, crit: 0.10,
     special: { name: 'Schildbrecher', cost: 3, type: 'shieldbreak', mult: 1.3, desc: 'Zerstört Block + 130 % Schaden' } },
-  { id: 'ordensklinge', name: 'Ordensklinge', emoji: '⚔️', rarity: 'rare', min: 7, max: 11, crit: 0.15,
+  { id: 'ordensklinge', tags: ['klinge', 'heilig'], name: 'Ordensklinge', emoji: '⚔️', rarity: 'rare', min: 7, max: 11, crit: 0.15,
     special: { name: 'Gesegneter Hieb', cost: 3, type: 'lifesteal', mult: 1.0, leech: 0.5, desc: 'Angriff heilt 50 % des Schadens' } },
-  { id: 'neonzepter', name: 'Neon-Zepter', emoji: '🪄', rarity: 'epic', min: 6, max: 10, crit: 0.15,
+  { id: 'neonzepter', tags: ['arkan'], name: 'Neon-Zepter', emoji: '🪄', rarity: 'epic', min: 6, max: 10, crit: 0.15,
     special: { name: 'Arkanblitz', cost: 3, type: 'pierce', mult: 1.2, heal: 6, desc: 'Ignoriert Block, +6 ❤️' } },
-  { id: 'giessereiklinge', name: 'Klinge der Gießerei', emoji: '🛠️', rarity: 'epic', min: 10, max: 15, crit: 0.15,
+  { id: 'giessereiklinge', tags: ['klinge', 'wucht'], name: 'Klinge der Gießerei', emoji: '🛠️', rarity: 'epic', min: 10, max: 15, crit: 0.15,
     special: { name: 'Wirbelschlag', cost: 4, type: 'mult', mult: 2.0, desc: '200 % Schaden' } },
-  { id: 'phantomdolch', name: 'Phantomdolch', emoji: '🌘', rarity: 'epic', min: 6, max: 9, crit: 0.35,
+  { id: 'phantomdolch', tags: ['dolch', 'schatten'], name: 'Phantomdolch', emoji: '🌘', rarity: 'epic', min: 6, max: 9, crit: 0.35,
     special: { name: 'Schattenstich', cost: 3, type: 'crit', mult: 1.1, desc: 'Garantierter Volltreffer' } },
-  { id: 'chromzahn', name: 'Chromzahn', emoji: '⚡', rarity: 'legendary', min: 12, max: 18, crit: 0.20,
+  { id: 'chromzahn', tags: ['arkan', 'feuer'], name: 'Chromzahn', emoji: '⚡', rarity: 'legendary', min: 12, max: 18, crit: 0.20,
     special: { name: 'Neonsturm', cost: 4, type: 'burn', mult: 2.2, v: 5, turns: 3, desc: '220 % Schaden + Brennen' } },
 ];
 
@@ -125,6 +138,28 @@ const TRINKETS = [
   { id: 'fokuskristall', name: 'Fokuskristall', emoji: '🔷', rarity: 'rare', desc: 'Start jedes Kampfes mit 2 ⚡ Fokus' },
   { id: 'herzstein', name: 'Herzstein', emoji: '🫀', rarity: 'epic', desc: '+5 ❤️ nach jedem Kampf' },
   { id: 'ewigefackel', name: 'Ewige Fackel', emoji: '🏮', rarity: 'epic', desc: 'Jeder 2. Raumwechsel kostet keine Fackel' },
+  { id: 'giftphiole', name: 'Giftphiole', emoji: '🧫', rarity: 'rare', desc: 'Gift auf Gegnern wirkt +2 stärker pro Runde' },
+  { id: 'ambosssiegel', name: 'Ambosssiegel', emoji: '⚒️', rarity: 'rare', desc: '+2 Block', block: 2 },
+  { id: 'blutrubin', name: 'Blutrubin', emoji: '🩸', rarity: 'epic', desc: 'Treffer heilen 10 % des Schadens' },
+  { id: 'sturmkern', name: 'Sturmkern', emoji: '🌩️', rarity: 'legendary', desc: 'Combo baut sich doppelt so schnell auf' },
+];
+
+/* Waffen-Tags → Anzeigename (für Synergie-Hinweise) */
+const TAG_NAMES = {
+  klinge: 'Klingen', dolch: 'Dolche', gift: 'Giftwaffen', wucht: 'Wuchtwaffen',
+  heilig: 'Heilige Waffen', arkan: 'Arkanwaffen', schatten: 'Schattenwaffen', feuer: 'Feuerwaffen',
+};
+
+/* Synergien: Talisman + Waffe mit passendem Tag → Bonus. Wirkung steckt im Kampfcode (hasSyn). */
+const SYNERGIES = [
+  { id: 'raubvogel',  trinket: 'falkenauge',    tag: 'dolch',    name: 'Raubvogelblick', desc: 'Volltreffer ×2,5 statt ×2' },
+  { id: 'resonanz',   trinket: 'fokuskristall', tag: 'arkan',    name: 'Resonanz',       desc: 'Spezialfähigkeit kostet 1 ⚡ weniger' },
+  { id: 'maertyrer',  trinket: 'herzstein',     tag: 'heilig',   name: 'Märtyrerherz',   desc: 'Herzstein heilt 12 statt 5 nach jedem Kampf' },
+  { id: 'flammenbund',trinket: 'ewigefackel',   tag: 'feuer',    name: 'Flammenbund',    desc: 'Normale Angriffe setzen 3 Brennen (2 Runden)' },
+  { id: 'seuche',     trinket: 'giftphiole',    tag: 'gift',     name: 'Seuchenbringer', desc: 'Normale Angriffe vergiften (3, 2 Runden)' },
+  { id: 'amboss',     trinket: 'ambosssiegel',  tag: 'wucht',    name: 'Hammer und Amboss', desc: 'Perfekter Block kontert mit 100 % statt 30 %' },
+  { id: 'blutklinge', trinket: 'blutrubin',     tag: 'klinge',   name: 'Blutklinge',     desc: 'Treffer heilen 25 % statt 10 %' },
+  { id: 'sturmschatten', trinket: 'sturmkern',  tag: 'schatten', name: 'Sturmschatten',  desc: 'Volltreffer geben +1 ⚡ Fokus' },
 ];
 
 const POTIONS = [
@@ -147,14 +182,14 @@ const H = (v) => ({ t: 'heal', v });
 const ENEMIES = {
   moderling:     { id: 'moderling', name: 'Moderling', emoji: '🧟', hp: 26, pattern: [A(6), A(6), H(6)], gold: [6, 12] },
   skelett:       { id: 'skelett', name: 'Skelettkrieger', emoji: '☠️', hp: 30, pattern: [A(7), B(7), A(8)], gold: [8, 14] },
-  gruftspinne:   { id: 'gruftspinne', name: 'Gruftspinne', emoji: '🕷️', hp: 22, pattern: [P(3), A(5), A(6)], gold: [7, 13] },
+  gruftspinne:   { id: 'gruftspinne', g: 'f', name: 'Gruftspinne', emoji: '🕷️', hp: 22, pattern: [P(3), A(5), A(6)], gold: [7, 13] },
   rostwaechter:  { id: 'rostwaechter', name: 'Rostwächter', emoji: '🤖', hp: 40, pattern: [B(9), A(9), C(), A(9)], gold: [12, 20] },
   alchemist:     { id: 'alchemist', name: 'Schwelender Alchemist', emoji: '⚗️', hp: 34, pattern: [P(4), A(8), A(9)], quirk: 'chargeLow', gold: [12, 20] },
   schrottgolem:  { id: 'schrottgolem', name: 'Schrottgolem', emoji: '🔩', hp: 48, pattern: [A(10), A(9), B(10)], gold: [14, 24] },
-  neonviper:     { id: 'neonviper', name: 'Neonviper', emoji: '🐍', hp: 44, pattern: [P(5), A(11), C(), A(11)], gold: [18, 28] },
+  neonviper:     { id: 'neonviper', g: 'f', name: 'Neonviper', emoji: '🐍', hp: 44, pattern: [P(5), A(11), C(), A(11)], gold: [18, 28] },
   arkanwaechter: { id: 'arkanwaechter', name: 'Arkanwächter', emoji: '🧿', hp: 52, pattern: [C(), A(11), B(12)], quirk: 'healLow', gold: [20, 32] },
   drachling:     { id: 'drachling', name: 'Drachling', emoji: '🐉', hp: 56, pattern: [A(12), C(), A(12)], gold: [22, 34] },
-  mimic:         { id: 'mimic', name: 'Mimik', emoji: '🧰', hp: 34, pattern: [A(9), A(10), A(9)], gold: [25, 40] },
+  mimic:         { id: 'mimic', g: 'f', name: 'Mimik', emoji: '🧰', hp: 34, pattern: [A(9), A(10), A(9)], gold: [25, 40] },
 };
 
 const AFFIXES = [
@@ -184,6 +219,12 @@ const BOSSES = {
 /* ============================================================
    CONTENT — Dungeons
    ============================================================ */
+/* Ereignis-Effekte (fx) für Dungeon-Events:
+   hp, gold, torch (Sofortwerte) · dmg, block, crit (Run-Buffs) · potion: n (Zufallstrank)
+   loot: Kontext aus CONFIG.lootRarity · relic: true (Reliktwahl) · skip: n (Ebenen überspringen)
+   fight: Gegner-ID | 'random' (+ elite: true) · mod: Modifikator-ID | 'random' (neues Omen)
+   gamble: { p, win: fx, lose: fx, winMsg, loseMsg }
+   Negative Kosten (gold/hp/torch) werden vor dem Swipe automatisch geprüft. */
 const DUNGEONS = [
   {
     id: 'katakomben', name: 'Katakomben der Vergessenen', emoji: '🕯️', theme: 'theme-katakomben',
@@ -194,6 +235,24 @@ const DUNGEONS = [
         left: { label: 'Lauschen (+10 ❤️)', fx: { hp: 10 } }, right: { label: 'Grab plündern (+18 🪙)', fx: { gold: 18 } } },
       { emoji: '⚱️', title: 'Urnenkammer', text: 'Hunderte Urnen, eine davon glimmt. In der Asche: Glut, die nie erlosch.',
         left: { label: 'Ruhen lassen (+4 ❤️)', fx: { hp: 4 } }, right: { label: 'Glut entnehmen (+2 🔥)', fx: { torch: 2 } } },
+      { emoji: '⚰️', title: 'Totenwache', text: 'Eine uralte Frau wacht an einem offenen Sarg. „Eine Münze für die Toten, Regent — und sie lassen dich heute in Ruhe."',
+        left: { label: 'Münzen geben (−15 🪙, +2 Block)', fx: { gold: -15, block: 2 } },
+        right: { label: 'In den Sarg greifen (Risiko)', fx: { gamble: { p: 0.5, win: { loot: 'chest' }, lose: { fight: 'moderling' },
+          winMsg: '💍 Zwischen den Rippen: etwas Wertvolles!', loseMsg: '🧟 Der Tote greift zurück!' } } } },
+      { emoji: '🎲', title: 'Knochenwürfel', text: 'Ein Skelett würfelt gegen sich selbst und verliert ständig. Es klappert erfreut, als es dich sieht. „Ein Spielchen, Lebender?"',
+        left: { label: 'Höflich ablehnen (+3 ❤️)', fx: { hp: 3 } },
+        right: { label: 'Um 20 🪙 würfeln (50 %)', need: { gold: 20 }, fx: { gamble: { p: 0.5, win: { gold: 25 }, lose: { gold: -20 },
+          winMsg: '🎲 Doppelsechs! +25 🪙', loseMsg: '🎲 Schlangenaugen. Das Skelett kichert.' } } } },
+      { emoji: '📜', title: 'Grabinschrift', text: '„Wer hier liest, der lernt. Wer hier gräbt, der zahlt." Die Buchstaben sind tief und frisch nachgezogen.',
+        left: { label: 'Lesen (+5 % Crit)', fx: { crit: 0.05 } }, right: { label: 'Graben (−8 ❤️, Beute)', fx: { hp: -8, loot: 'chest' } } },
+      { emoji: '🐀', title: 'Der Rattenkönig', text: 'Ein Knäuel aus Ratten, verwachsen zu einem Leib, trägt eine winzige Krone. Es zeigt mit hundert Schnauzen auf einen Spalt in der Wand.',
+        left: { label: 'Füttern (−10 🪙, Abkürzung)', fx: { gold: -10, skip: 1 } }, right: { label: 'Zertreten (Kampf)', fx: { fight: 'random' } } },
+      { emoji: '⛲', title: 'Weihwasserbecken', text: 'Ein Becken, randvoll mit klarem Wasser — das einzig Saubere hier unten. Es schimmert, als hätte jemand es eben erst gesegnet.',
+        left: { label: 'Trinken (+15 ❤️)', fx: { hp: 15 } }, right: { label: 'Klinge eintauchen (+2 Schaden)', fx: { dmg: 2 } } },
+      { emoji: '🎒', title: 'Gefallener Abenteurer', text: 'Er hat es fast geschafft. Seine Hand umklammert noch eine Karte der Katakomben — der Rucksack daneben ist prall gefüllt.',
+        left: { label: 'Bestatten (+2 Block)', fx: { block: 2 } }, right: { label: 'Rucksack plündern (Trank, +10 🪙)', fx: { potion: 1, gold: 10 } } },
+      { emoji: '🗝️', title: 'Versiegelte Gruft', text: 'Sieben Siegel aus Wachs und Blut. Hinter der Tür summt etwas — kein Laut, eher ein Druck auf den Ohren.',
+        left: { label: 'Siegel achten (+8 ❤️)', fx: { hp: 8 } }, right: { label: 'Siegel brechen (−15 ❤️, Relikt)', fx: { hp: -15, relic: true } } },
     ],
   },
   {
@@ -205,6 +264,24 @@ const DUNGEONS = [
         left: { label: 'Ausschlachten (+20 🪙)', fx: { gold: 20 } }, right: { label: 'Reparieren (+8 ❤️)', fx: { hp: 8 } } },
       { emoji: '🛢️', title: 'Leuchtöl-Fass', text: 'Ein Fass voll Leuchtöl. Deine Fackeln könnten davon lange zehren — oder du verkaufst es später.',
         left: { label: 'Öl abfüllen (+3 🔥)', fx: { torch: 3 } }, right: { label: 'Verkaufswert sichern (+14 🪙)', fx: { gold: 14 } } },
+      { emoji: '⚙️', title: 'Zahnradrätsel', text: 'Eine Wand aus Zahnrädern, eines fehlt. Daneben ein Hebel mit der Aufschrift „NICHT ZIEHEN", dreimal unterstrichen.',
+        left: { label: 'Mechanik studieren (+2 Block)', fx: { block: 2 } },
+        right: { label: 'Hebel ziehen (60 %)', fx: { gamble: { p: 0.6, win: { loot: 'elite' }, lose: { hp: -14 },
+          winMsg: '⚙️ Ein Fach springt auf!', loseMsg: '💥 Ein Kolben schlägt dir in die Rippen.' } } } },
+      { emoji: '🔥', title: 'Schmiedeesse', text: 'Eine Esse, die nie erkaltet ist. Amboss und Hammer liegen bereit, als hätte der Schmied nur kurz Pause gemacht.',
+        left: { label: 'Klinge härten (−10 ❤️, +3 Schaden)', fx: { hp: -10, dmg: 3 } }, right: { label: 'Rüstung nieten (−20 🪙, +3 Block)', fx: { gold: -20, block: 3 } } },
+      { emoji: '🧪', title: 'Verlassenes Labor', text: 'Kolben blubbern über kalten Flammen. Eine Phiole ist beschriftet, die andere nur mit einem Totenkopf und einem Fragezeichen.',
+        left: { label: 'Beschriftete einstecken (Trank)', fx: { potion: 1 } },
+        right: { label: 'Unbekanntes trinken (50 %)', fx: { gamble: { p: 0.5, win: { hp: 25, crit: 0.05 }, lose: { hp: -15 },
+          winMsg: '✨ Feuer in den Adern! +25 ❤️, +5 % Crit', loseMsg: '🤢 Das war … Lösungsmittel.' } } } },
+      { emoji: '🤖', title: 'Verirrter Automat', text: 'Ein Automat dreht sich im Kreis. „BEFEHL ERWARTET. BEFEHL ERWARTET." Seine Karte der Gießerei leuchtet auf der Brust.',
+        left: { label: 'Abschalten (+15 🪙)', fx: { gold: 15 } }, right: { label: 'Als Führer nutzen (−1 🔥, Abkürzung)', fx: { torch: -1, skip: 1 } } },
+      { emoji: '🏭', title: 'Förderband', text: 'Ein Band rattert in die Tiefe, beladen mit Schrott und — zwischendrin — Dingen, die glänzen.',
+        left: { label: 'Durchwühlen (Beute)', fx: { loot: 'normal' } }, right: { label: 'Aufspringen (−8 ❤️, Abkürzung)', fx: { hp: -8, skip: 1 } } },
+      { emoji: '🔩', title: 'Druckventil', text: 'Ein Ventil zischt bedrohlich. Dahinter: eine versiegelte Kammer, in der etwas Schweres gegen die Wand schlägt.',
+        left: { label: 'Leise schließen (+2 🔥)', fx: { torch: 2 } }, right: { label: 'Kammer öffnen (Elite-Kampf)', fx: { fight: 'schrottgolem', elite: true } } },
+      { emoji: '🔔', title: 'Die Schichtglocke', text: 'Eine Glocke für die Schichtwechsel. Die Legende sagt: Wer sie läutet, ruft die letzte Schicht — und ihren Lohn.',
+        left: { label: 'Klöppel abnehmen (+12 🪙)', fx: { gold: 12 } }, right: { label: 'Läuten (Elite-Kampf, Relikt)', fx: { fight: 'random', elite: true, relic: true } } },
     ],
   },
   {
@@ -216,6 +293,51 @@ const DUNGEONS = [
         left: { label: 'Lied trinken (+12 ❤️)', fx: { hp: 12 } }, right: { label: 'Splitter brechen (+26 🪙)', fx: { gold: 26 } } },
       { emoji: '🌌', title: 'Riss im Raum', text: 'Ein flimmernder Riss zeigt die Schatzkammer des Drachen — zum Greifen nah und doch nicht ganz.',
         left: { label: 'Zurücktreten (+2 🔥)', fx: { torch: 2 } }, right: { label: 'Hineingreifen (+22 🪙)', fx: { gold: 22 } } },
+      { emoji: '🪞', title: 'Spiegelsaal', text: 'Hundert Spiegel, hundert Regenten. Einer davon grinst, obwohl du es nicht tust.',
+        left: { label: 'Wegsehen (+2 🔥)', fx: { torch: 2 } },
+        right: { label: 'Spiegelbild berühren (50 %)', fx: { gamble: { p: 0.5, win: { crit: 0.10 }, lose: { hp: -12, torch: -1 },
+          winMsg: '🪞 Es weicht zurück — und lässt dir seinen Blick. +10 % Crit', loseMsg: '🪞 Es packt zu. Glas splittert, Blut fließt.' } } } },
+      { emoji: '🥚', title: 'Drachenei', text: 'Ein Ei, groß wie ein Fass, warm wie ein Ofen. Von irgendwo kommt ein Fauchen, das nach Mutter klingt.',
+        left: { label: 'Wärmen (+20 ❤️)', fx: { hp: 20 } }, right: { label: 'Zerschlagen (+30 🪙, Elite-Kampf)', fx: { gold: 30, fight: 'drachling', elite: true } } },
+      { emoji: '💎', title: 'Kristallader', text: 'Eine Ader aus reinem Neonkristall zieht sich durch den Fels. Man könnte sie abbauen — oder in den Stahl treiben.',
+        left: { label: 'Abbauen (−1 🔥, +35 🪙)', fx: { torch: -1, gold: 35 } }, right: { label: 'In die Klinge (−6 ❤️, +3 Schaden)', fx: { hp: -6, dmg: 3 } } },
+      { emoji: '🌀', title: 'Neonstrom', text: 'Ein Strudel aus Licht reißt alles in die Tiefe. Wer hineinspringt, landet weit unten. Irgendwie.',
+        left: { label: 'Licht schöpfen (+3 🔥)', fx: { torch: 3 } }, right: { label: 'Hineinspringen (−10 ❤️, 2 Ebenen)', fx: { hp: -10, skip: 2 } } },
+      { emoji: '👁️', title: 'Das Allsehende Auge', text: 'Ein Auge, so groß wie ein Tor, öffnet sich in der Wand. Es sieht dich. Es sieht alles, was du je getan hast.',
+        left: { label: 'Augen schließen (+10 ❤️)', fx: { hp: 10 } }, right: { label: 'Zurückstarren (−20 ❤️, Relikt)', fx: { hp: -20, relic: true } } },
+      { emoji: '🧞', title: 'Gebundener Dschinn', text: '„Ein Wunsch, Sterblicher. Nur einer. Und ich verspreche — fast — keine Hintergedanken."',
+        left: { label: 'Gold wünschen (+60 🪙)', fx: { gold: 60 } }, right: { label: 'Macht wünschen (Boss-Beute, Blutmond)', fx: { loot: 'boss', mod: 'blutmond' } } },
+      { emoji: '⚡', title: 'Überladener Kern', text: 'Ein Kristallkern knistert vor Energie. Die Luft schmeckt nach Kupfer.',
+        left: { label: 'Ableiten (+2 Block)', fx: { block: 2 } },
+        right: { label: 'Berühren (40 %)', fx: { gamble: { p: 0.4, win: { dmg: 4, crit: 0.05 }, lose: { hp: -18 },
+          winMsg: '⚡ Die Kraft fließt in deinen Arm! +4 Schaden, +5 % Crit', loseMsg: '⚡ Der Schlag schleudert dich gegen die Wand.' } } } },
+    ],
+  },
+  {
+    id: 'abgrund', name: 'Der Endlose Abgrund', emoji: '🕳️', theme: 'theme-abgrund',
+    levels: Infinity, endless: true,
+    enemies: ['moderling', 'skelett', 'gruftspinne', 'rostwaechter', 'alchemist', 'schrottgolem', 'neonviper', 'arkanwaechter', 'drachling'],
+    bosses: ['skelettkoenig', 'schmelzgolem', 'chromdrache'],
+    intro: 'Unter dem Hort des Drachen geht es weiter. Kein Boden, nur Stufen, die sich ins Schwarze winden. Je tiefer du steigst, desto lauter flüstert es deinen Namen.',
+    events: [
+      { emoji: '🗣️', title: 'Echo der Tiefe', text: 'Eine Stimme, die wie deine klingt, flüstert ein Angebot. Sie kennt Namen, die du nie ausgesprochen hast.',
+        left: { label: 'Schweigen (+12 ❤️)', fx: { hp: 12 } }, right: { label: 'Antworten (Relikt, neues Omen)', fx: { relic: true, mod: 'random' } } },
+      { emoji: '⚖️', title: 'Waage der Seelen', text: 'Eine Waage schwebt im Nichts. Auf der einen Schale liegt dein Herzschlag, auf der anderen dein Gold.',
+        left: { label: 'Leben für Kraft (−20 ❤️, +4 Schaden)', fx: { hp: -20, dmg: 4 } }, right: { label: 'Gold für Leben (−40 🪙, +30 ❤️)', fx: { gold: -40, hp: 30 } } },
+      { emoji: '🪑', title: 'Thron im Nichts', text: 'Ein Thron, schöner als deiner, auf einer Insel aus Fels. Eine Krone liegt auf dem Sitz. Sie passt dir. Natürlich passt sie.',
+        left: { label: 'Platz nehmen (50 %)', fx: { gamble: { p: 0.5, win: { block: 4 }, lose: { hp: -20 },
+          winMsg: '👑 Der Thron erkennt dich an. +4 Block', loseMsg: '👑 Dornen wachsen aus den Lehnen.' } } },
+        right: { label: 'Krone stehlen (+50 🪙, Elite-Kampf)', fx: { gold: 50, fight: 'random', elite: true } } },
+      { emoji: '🕯️', title: 'Stille Flamme', text: 'Eine Flamme ohne Docht, ohne Wachs, ohne Wärme. Sie brennt einfach. Vielleicht seit dem Anfang der Welt.',
+        left: { label: 'Fackeln entzünden (+5 🔥)', fx: { torch: 5 } }, right: { label: 'Schlucken (−2 🔥, +25 ❤️)', fx: { torch: -2, hp: 25 } } },
+      { emoji: '⏳', title: 'Gebrochener Zeitstrom', text: 'Sand rieselt nach oben. Ein Schritt durch den Riss, und du bist schon dort, wo du erst später wärst.',
+        left: { label: 'Splitter sammeln (+8 % Crit)', fx: { crit: 0.08 } }, right: { label: 'Hindurchgehen (2 Ebenen)', fx: { skip: 2 } } },
+      { emoji: '🐲', title: 'Schlafender Wurm', text: 'Ein Wurm, lang wie ein Fluss, schläft quer über dem Pfad. Auf seinen Schuppen: Gold, verkrustet seit Äonen.',
+        left: { label: 'Vorbeischleichen (−2 🔥)', fx: { torch: -2 } }, right: { label: 'Wecken (+40 🪙, Elite-Kampf)', fx: { gold: 40, fight: 'drachling', elite: true } } },
+      { emoji: '👑', title: 'Gebeine früherer Regenten', text: 'Kronen. So viele Kronen. Alle hier unten gestorben, alle tiefer gekommen als du. Bis jetzt.',
+        left: { label: 'Ehren (+3 Block)', fx: { block: 3 } }, right: { label: 'Plündern (−10 ❤️, Elite-Beute)', fx: { hp: -10, loot: 'elite' } } },
+      { emoji: '🧙', title: 'Der Letzte Händler', text: 'Ein alter Mann sitzt auf einem Sack voller Phiolen. „Niemand kommt so tief. Für dich: Sonderpreis."',
+        left: { label: 'Den Weg zeigen lassen (+3 🔥)', fx: { torch: 3 } }, right: { label: 'Zwei Tränke kaufen (−35 🪙)', fx: { gold: -35, potion: 2 } } },
     ],
   },
 ];
@@ -231,7 +353,140 @@ const ROOM_META = {
   trap:     { ico: '🕸️', label: 'Falle' },
   event:    { ico: '📜', label: 'Flüstern' },
 };
-const ROOM_WEIGHTS = { fight: 30, elite: 10, treasure: 14, altar: 9, merchant: 10, campfire: 10, trap: 10, event: 7 };
+const ROOM_WEIGHTS = { fight: 30, elite: 10, treasure: 14, altar: 9, merchant: 10, campfire: 10, trap: 10, event: 11 };
+
+/* ============================================================
+   CONTENT — Raumtexte (mehrere pro Raumtyp, zusätzlich je Dungeon)
+   Platzhalter: {Ein}/{ein} Artikel, {e} Gegner, {a} Affix, {ad} Affix-Beschreibung
+   ============================================================ */
+const ROOM_TEXTS = {
+  any: {
+    fight: [
+      '{Ein} {e} versperrt dir den Weg. Du könntest dich im Schatten vorbeistehlen — wenn das Licht reicht.',
+      '{Ein} {e} hockt über etwas, das einmal ein Abenteurer war. Noch hat es dich nicht bemerkt.',
+      'Schritte hinter dir. Als du dich umdrehst, steht {ein} {e} im Gang — und sieht hungrig aus.',
+      '{Ein} {e} patrouilliert zwischen zwei Säulen, Schritt für Schritt im selben Takt. Eine Lücke gibt es. Vielleicht.',
+      'Der Gang verengt sich. Dahinter wartet {ein} {e}. Ein Umweg wäre möglich, aber dunkel.',
+    ],
+    elite: [
+      '{Ein} {e} — aber falsch, größer, zorniger. {a}: {ad}. Der Umweg wäre lang und dunkel.',
+      'Etwas hat dieses Wesen verändert: {ein} {e} mit glühenden Augen. {a}: {ad}.',
+      'Die Wände sind zerkratzt, der Boden voller Knochen. Hier haust {ein} {e} der übleren Sorte. {a}: {ad}.',
+    ],
+    treasure: [
+      { title: 'Verstaubte Truhe', text: 'Eine Truhe, halb im Schutt versunken. Das Schloss ist längst Rost — aber Truhen in der Tiefe haben manchmal Zähne.' },
+      { title: 'Eisenbeschlagene Kiste', text: 'Eine Kiste mit dem Wappen eines vergessenen Hauses. Das Schloss hängt lose. Fast zu einladend.' },
+      { title: 'Opferschale', text: 'Eine Schale voller Münzen und Ringe, dargebracht für Götter, die keiner mehr kennt. Darunter: ein Deckel.' },
+      { title: 'Zurückgelassener Tornister', text: 'Ein Rucksack, prall gefüllt, an die Wand gelehnt. Sein Besitzer ist nirgends zu sehen. Das sollte dich beunruhigen.' },
+    ],
+    altar: [
+      { title: 'Vergessener Altar', text: 'Ein Altar aus schwarzem Stein. Die Inschrift verspricht Kraft für Blut — oder Licht für ein stilles Gebet.' },
+      { title: 'Blutiger Schrein', text: 'Frische Kerzen auf einem uralten Schrein. Jemand betet hier noch. Oder etwas.' },
+      { title: 'Statue ohne Gesicht', text: 'Eine Statue streckt die Hände aus. In der einen liegt Wachs, in der anderen getrocknetes Blut.' },
+    ],
+    campfire: [
+      { title: 'Verlassenes Lager', text: 'Glut, die noch warm ist, und ein Wetzstein daneben. Wer auch immer hier rastete — er hatte es eilig.' },
+      { title: 'Stille Nische', text: 'Eine trockene Nische, geschützt vor Zugluft. Jemand hat Holz gestapelt und einen Schleifstein vergessen.' },
+      { title: 'Glimmende Feuerstelle', text: 'Asche, noch warm. Daneben ein Kessel mit etwas, das nach Eintopf riecht. Fast.' },
+    ],
+    trap: [
+      { title: 'Alte Fallgrube', text: 'Der Boden vor dir ist eingebrochen — rostige Spitzen glitzern unten. Ein schmaler Sims führt außen herum, aber er kostet Zeit und Licht.' },
+      { title: 'Pendelklingen', text: 'Rostige Klingen schwingen quer durch den Gang. Das Timing scheint machbar. Scheint.' },
+      { title: 'Brüchige Brücke', text: 'Eine Hängebrücke über einer Schlucht, die Hälfte der Planken fehlt. Ein Umweg führt durch einen engen Spalt.' },
+    ],
+    crossroad: [
+      'Zwei Durchgänge liegen vor dir. Deine Fackel reicht nicht weit genug, um beide zu deuten.',
+      'Der Gang gabelt sich. Aus dem einen Weg weht kalte Luft, aus dem anderen ein Geruch, den du nicht zuordnen kannst.',
+      'Zwei Tore, beide angelehnt. Kratzspuren am Boden verraten, dass hier vor Kurzem etwas hindurchgeschleift wurde.',
+      'Eine Kreuzung, markiert mit Kreidezeichen früherer Abenteurer. Die meisten sind durchgestrichen.',
+    ],
+    merchant: [
+      'Ein vermummter Händler breitet seine Waren aus.',
+      'Eine Händlerin mit Laterne und zu vielen Ringen winkt dich heran.',
+      'Ein Goblin auf einem Stapel Kisten grinst mit Goldzähnen.',
+    ],
+  },
+  katakomben: {
+    fight: ['Zwischen umgestürzten Sarkophagen regt sich {ein} {e}. Knochenstaub rieselt zu Boden.'],
+    treasure: [{ title: 'Grabbeigaben', text: 'Ein Sarkophag mit verschobenem Deckel. Zwischen den Rippen glänzt etwas.' }],
+    altar: [{ title: 'Schädelaltar', text: 'Ein Altar aus Schädeln, sorgfältig gestapelt. Die leeren Augen folgen dir.' }],
+    campfire: [{ title: 'Wachstube', text: 'Eine kleine Wachstube mit Kohlebecken. An der Wand: Kerben von hundert gezählten Nächten.' }],
+    trap: [{ title: 'Knochenfalle', text: 'Der Boden ist mit Knochen übersät — zu ordentlich verteilt. Darunter klickt etwas.' }],
+    crossroad: ['Zwei Grabgänge, gesäumt von Nischen voller Gebeine. Irgendwo tropft Wasser. Oder etwas anderes.'],
+  },
+  giesserei: {
+    fight: ['Funken regnen von einem Förderkran. Darunter, im Schein der Glut, wartet {ein} {e}.'],
+    treasure: [{ title: 'Werkzeugspind', text: 'Ein verbeulter Spind, die Tür klemmt. Drinnen klappert etwas Metallisches.' }],
+    altar: [{ title: 'Maschinengott', text: 'Ein Altar aus Zahnrädern, geschmiert mit Öl und Opfergaben. Ein Kolben hebt und senkt sich wie ein Herz.' }],
+    campfire: [{ title: 'Pausenraum', text: 'Der Pausenraum der Gießer. Der Ofen bollert noch, ein Schleifbock steht bereit.' }],
+    trap: [{ title: 'Dampfventile', text: 'Heißer Dampf schießt im Takt aus dem Boden. Ein Sprint könnte reichen.' }],
+    crossroad: ['Zwei Schächte, beide von Rohren durchzogen. Der eine dampft, der andere vibriert.'],
+  },
+  neonhort: {
+    fight: ['Im Flimmern der Kristalle zeichnet sich eine Silhouette ab: {ein} {e}, umspielt von kaltem Licht.'],
+    treasure: [{ title: 'Kristallgeode', text: 'Eine aufgebrochene Geode, groß wie ein Fass. In ihrem Inneren pulsiert etwas.' }],
+    altar: [{ title: 'Prisma-Altar', text: 'Ein Prisma bricht dein Fackellicht in sieben Farben. Eine davon ist Rot — und sie tropft.' }],
+    campfire: [{ title: 'Warmer Kristall', text: 'Ein Kristall strahlt Wärme ab wie ein Herdfeuer. Sein Summen lullt dich ein.' }],
+    trap: [{ title: 'Lichtgitter', text: 'Ein Gitter aus summenden Neonfäden versperrt den Weg. Eine Berührung brennt bis auf den Knochen.' }],
+    crossroad: ['Zwei Kristalltunnel, der eine leuchtet violett, der andere grün. Beide summen eine andere Melodie.'],
+  },
+  abgrund: {
+    fight: ['Aus der Schwärze schält sich {ein} {e}. Größer, als es sein dürfte — der Abgrund nährt seine Kinder.'],
+    treasure: [{ title: 'Schwebende Truhe', text: 'Eine Truhe schwebt lautlos über dem Nichts. Sie dreht sich langsam zu dir, als hätte sie gewartet.' }],
+    altar: [{ title: 'Altar der Leere', text: 'Ein Altar, der keinen Schatten wirft. Die Inschrift ändert sich, während du liest.' }],
+    campfire: [{ title: 'Letztes Licht', text: 'Ein Feuer ohne Holz und ohne Rauch. Das einzig Warme im ganzen Abgrund.' }],
+    trap: [{ title: 'Schwerkraftbruch', text: 'Hier fällt man nach oben. Meistens. Der Sprung über den Riss ist kurz, wenn die Welt mitspielt.' }],
+    crossroad: ['Zwei Pfade über dem Nichts. Einer davon war eben noch nicht da.'],
+    merchant: ['Ein Händler ohne Gesicht hält dir seine Waren hin. Er nimmt Gold. Hoffentlich nur Gold.'],
+  },
+};
+
+/* ============================================================
+   CONTENT — Run-Modifikatoren („Omen"): bei jedem Dungeon-Eintritt
+   zwei zur Wahl, im Abgrund nach jedem Boss ein weiteres.
+   Felder werden über modMul/modAdd/modRoomMul ausgewertet.
+   ============================================================ */
+const MODS = [
+  { id: 'blutmond',    emoji: '🌕', name: 'Blutmond',          curse: true,  desc: 'Gegner +25 % Schaden, Gold ×1,5', enemyDmgMul: 1.25, goldMul: 1.5 },
+  { id: 'ewigenacht',  emoji: '🌑', name: 'Ewige Nacht',       curse: true,  desc: '−4 Fackeln, Truhen enthalten Elite-Beute', torchDelta: -4, chestElite: true },
+  { id: 'gilde',       emoji: '🧙', name: 'Händlergilde',      curse: false, desc: 'Händler doppelt so häufig, 30 % Rabatt', roomMul: { merchant: 2 }, merchantMul: 0.7 },
+  { id: 'gier',        emoji: '🦷', name: 'Gierige Tiefe',     curse: true,  desc: 'Doppelte Mimik-Chance, Truhengold ×2', mimicAdd: 0.2, chestGoldMul: 2 },
+  { id: 'heiligeerde', emoji: '⛪', name: 'Heilige Erde',      curse: false, desc: 'Lager heilen doppelt, Altäre verlangen 20 ❤️', campfireMul: 2, altarCostAdd: 10 },
+  { id: 'elitejagd',   emoji: '💀', name: 'Elitejagd',         curse: true,  desc: 'Doppelt so viele Elite-Räume, Elite-Gold ×2', roomMul: { elite: 2 }, eliteGoldMul: 2 },
+  { id: 'fluestern',   emoji: '📜', name: 'Flüsternde Hallen', curse: false, desc: 'Ereignisse dreimal so häufig', roomMul: { event: 3 } },
+  { id: 'glasknochen', emoji: '🦴', name: 'Glasknochen',       curse: true,  desc: 'Du und die Gegner verursacht +30 % Schaden', enemyDmgMul: 1.3, playerDmgMul: 1.3 },
+  { id: 'reichebeute', emoji: '🎁', name: 'Reiche Beute',      curse: false, desc: 'Normale Gegner lassen öfter etwas fallen, haben aber +20 % HP', dropAdd: 0.3, enemyHpMul: 1.2 },
+  { id: 'zaehebrut',   emoji: '🪳', name: 'Zähe Brut',         curse: true,  desc: 'Gegner +30 % HP, du startest jeden Kampf mit +1 ⚡', enemyHpMul: 1.3, startFocus: 1 },
+  { id: 'fackelsegen', emoji: '🏮', name: 'Fackelsegen',       curse: false, desc: '+5 Fackeln, aber keine Lager', torchDelta: 5, roomMul: { campfire: 0 } },
+  { id: 'alchemie',    emoji: '⚗️', name: 'Alchemistennebel',  curse: false, desc: 'Jeder Kampfsieg: 30 % Chance auf einen Trank', potionOnWin: 0.3 },
+];
+const modById = (id) => MODS.find(m => m.id === id);
+
+/* ============================================================
+   CONTENT — Relikte: dauerhafte Passivboni bis zum Tod.
+   Reliktwahl aus drei nach Bossen, oft nach Elite-Siegen, durch Ereignisse.
+   ============================================================ */
+const RELICS = [
+  { id: 'wetzstein',      emoji: '🪨', name: 'Ewiger Wetzstein',   desc: '+2 Schaden' },
+  { id: 'eisenhaut',      emoji: '🦾', name: 'Eisenhaut',          desc: '+2 Block' },
+  { id: 'adlerfeder',     emoji: '🪶', name: 'Adlerfeder',         desc: '+7 % Crit-Chance' },
+  { id: 'glutherz',       emoji: '❤️‍🔥', name: 'Glutherz',           desc: 'Gegner brennen zu Kampfbeginn (3, 2 Runden)' },
+  { id: 'vampirzahn',     emoji: '🦇', name: 'Vampirzahn',         desc: 'Volltreffer heilen 4 ❤️' },
+  { id: 'kriegstrommel',  emoji: '🥁', name: 'Kriegstrommel',      desc: 'Start jedes Kampfes mit +1 ⚡' },
+  { id: 'laterne',        emoji: '🏮', name: 'Grubenlaterne',      desc: '+3 Fackeln bei jedem Dungeon-Eintritt' },
+  { id: 'goldwaage',      emoji: '⚖️', name: 'Goldwaage',          desc: '+25 % Gold aus Kämpfen' },
+  { id: 'dornenkrone',    emoji: '👑', name: 'Dornenkrone',        desc: '+3 Dornenschaden' },
+  { id: 'phoenixfeder',   emoji: '🔥', name: 'Phönixfeder',        desc: `Einmal pro Expedition: tödlicher Schaden lässt dich mit ${CONFIG.phoenixHp} ❤️ aufstehen` },
+  { id: 'gluecksmuenze',  emoji: '🍀', name: 'Glücksmünze',        desc: 'Halbe Mimik-Chance, Truhen +10 🪙' },
+  { id: 'sanduhr',        emoji: '⌛', name: 'Sanduhr des Henkers', desc: 'Gegner beginnen mit −10 % HP' },
+  { id: 'kettenbrecher',  emoji: '⛓️‍💥', name: 'Kettenbrecher',      desc: 'Combo-Maximum +2' },
+  { id: 'alchemistengurt',emoji: '🎽', name: 'Alchemistengurt',    desc: 'Nach Elite- und Bosskämpfen: ein Zufallstrank' },
+  { id: 'kraeuterbeutel', emoji: '🌿', name: 'Kräuterbeutel',      desc: 'Lager und Vorkammer heilen +15 ❤️ mehr' },
+  { id: 'schattenumhang', emoji: '🥷', name: 'Schattenumhang',     desc: 'Schleichen kostet 1 Fackel weniger' },
+  { id: 'runenschild',    emoji: '🔰', name: 'Runenschild',        desc: 'Perfekter Block gibt +1 ⚡' },
+  { id: 'sternensplitter',emoji: '🌠', name: 'Sternensplitter',    desc: 'Spezialfähigkeiten +25 % Schaden' },
+];
+const relicById = (id) => RELICS.find(r => r.id === id);
 
 /* ============================================================
    CONTENT — Story-Deck (Reigns-Rahmen)
@@ -714,6 +969,10 @@ const STORY_DECK = [
     cond: (s) => s.cleared.giesserei && !s.cleared.neonhort,
     text: 'Über dem alten Bergwerk flackert der Nachthimmel in unmöglichen Farben. Die Sternendeuterin flüstert nur ein Wort: „Chromdrache." Der Neon-Hort ruft.',
     left: { label: 'Das Tal räumen lassen', fx: { faith: -7, treasury: -4 } }, right: { label: 'Dem Ruf folgen', enter: 'neonhort' } },
+  { id: 'portal_abgrund', emoji: '🕳️', who: 'Der Endlose Abgrund', portal: 'abgrund', w: 3,
+    cond: (s) => s.cleared.neonhort,
+    text: 'Wo der Chromdrache fiel, hat sich der Boden geöffnet. Stufen führen hinab, weiter als jedes Seil reicht. Die Bergleute sagen, unten flüstert es Kronennamen.',
+    left: { label: 'Den Schacht bewachen lassen', fx: { army: -4, treasury: -2 } }, right: { label: 'In den Abgrund steigen', enter: 'abgrund' } },
 ];
 
 /* ============================================================
@@ -938,7 +1197,9 @@ function initState() {
       trinket: null,
       potions: [POTIONS[0], null, null],
       inventory: [],   // nicht angelegte Ausrüstung: {cat, def}, max CONFIG.inventorySize
+      relics: [],      // Relikt-IDs, bleiben bis zum Tod
     },
+    relicPending: 0,     // offene Reliktwahlen (werden beim nächsten Fortsetzen angeboten)
     cleared: {},
     flags: {},           // gesetzte Story-Flags (Dialogpfad-Freischaltungen)
     pending: [],         // eingeplante Folgekarten: {id, day}
@@ -952,7 +1213,7 @@ function initState() {
     dungeon: null,
     combat: null,
     reward: null,
-    stats: { slain: 0, goldEarned: 0, dungeons: 0 },
+    stats: { slain: 0, goldEarned: 0, dungeons: 0, abyssDepth: 0 },
     dyn: { relic: null, heirloom: null, amuletUsed: false },   // Dynastie: Startrelikt, Erbstück
     currentCard: null,
     view: null,          // serialisierbarer Deskriptor der aktuell gezeigten Karte (für Speichern)
@@ -966,7 +1227,7 @@ const el = {};
 function bindDom() {
   ['game', 'swipe-card', 'card-emoji', 'card-title', 'card-doors', 'door-left', 'door-right',
     'ov-left', 'ov-right', 'ov-up', 'ov-down', 'situation-text', 'card-caption', 'pips-row', 'toast',
-    'gold-val', 'equip-list', 'inv-list', 'potion-list', 'stats-box', 'player-statuses', 'player-status-wrap',
+    'gold-val', 'equip-list', 'inv-list', 'relic-list', 'door-mid', 'door-sep', 'potion-list', 'stats-box', 'player-statuses', 'player-status-wrap',
     'panel-story', 'panel-dungeon', 'panel-combat', 'day-val', 'chronicle', 'dungeon-status', 'court-list', 'endings-val',
     'dungeon-name', 'depth-val', 'depth-fill', 'torch-val', 'runbuff-list', 'retreat-btn',
     'intent-main', 'intent-desc', 'enemy-portrait', 'enemy-name', 'enemy-tag', 'enemy-hp-fill',
@@ -1032,15 +1293,26 @@ function renderResources() {
 
 function rarityCls(r) { return `rarity-${r}`; }
 
+/** Synergie-Zeile unter der Ausrüstung: aktiv, oder Hinweis auf den passenden Waffentyp. */
+function synergyLine() {
+  const p = state.player;
+  const syn = activeSynergy();
+  if (syn) return `<div class="synergy on" title="${syn.desc}">🔗 <b>${syn.name}</b> — ${syn.desc}</div>`;
+  if (!p.trinket) return '';
+  const cand = SYNERGIES.find(x => x.trinket === p.trinket.id);
+  return cand ? `<div class="synergy">🔗 Mit ${TAG_NAMES[cand.tag]}: ${cand.name}</div>` : '';
+}
+
 function calcStats() {
   const p = state.player;
   const run = state.dungeon ? state.dungeon.run : { dmg: 0, block: 0, crit: 0 };
   const rm = relicMods();
+  const relDmg = hasRelic('wetzstein') ? 2 : 0;
   return {
-    min: p.weapon.min + run.dmg + rm.dmg,
-    max: p.weapon.max + run.dmg + rm.dmg,
-    block: CONFIG.baseBlock + p.armor.block + run.block + rm.block + companionGuard(),
-    crit: p.weapon.crit + (p.trinket && p.trinket.crit ? p.trinket.crit : 0) + run.crit + rm.crit,
+    min: p.weapon.min + run.dmg + rm.dmg + relDmg,
+    max: p.weapon.max + run.dmg + rm.dmg + relDmg,
+    block: CONFIG.baseBlock + p.armor.block + run.block + rm.block + companionGuard() + (p.trinket && p.trinket.block ? p.trinket.block : 0) + (hasRelic('eisenhaut') ? 2 : 0),
+    crit: p.weapon.crit + (p.trinket && p.trinket.crit ? p.trinket.crit : 0) + run.crit + rm.crit + (hasRelic('adlerfeder') ? 0.07 : 0),
   };
 }
 
@@ -1052,7 +1324,7 @@ function renderLeft() {
   el.equipList.innerHTML = `
     <div class="slot"><span class="slot-ico">${w.emoji}</span><div class="slot-body">
       <div class="slot-name ${rarityCls(w.rarity)}">${w.name}</div>
-      <div class="slot-sub">${w.min}–${w.max} Schaden · Crit ${Math.round(w.crit * 100)} % · ✨ ${w.special.name} (${w.special.cost}⚡)</div>
+      <div class="slot-sub">${w.min}–${w.max} Schaden · Crit ${Math.round(w.crit * 100)} % · ✨ ${w.special.name} (${specialCost()}⚡)${w.tags ? ` · 🏷️ ${w.tags.map(tg => TAG_NAMES[tg]).join(', ')}` : ''}</div>
     </div></div>
     <div class="slot"><span class="slot-ico">${a.emoji}</span><div class="slot-body">
       <div class="slot-name ${rarityCls(a.rarity)}">${a.name}</div>
@@ -1063,7 +1335,15 @@ function renderLeft() {
       <div class="slot-sub">${t.desc}</div>
     </div></div>`
       : `<div class="slot empty"><span class="slot-ico">💍</span><div class="slot-body"><div class="slot-name">Kein Trinket</div></div></div>`}
+    ${synergyLine()}
   `;
+
+  const rel = p.relics.map(relicById).filter(Boolean);
+  el.relicList.hidden = !rel.length;
+  el.relicList.innerHTML = rel.length
+    ? `<span class="relic-h">🏺 Relikte</span>${rel.map(r => `<span class="relic" title="${r.name}: ${r.desc}">${r.emoji}</span>`).join('')}`
+    : '';
+  el.relicList.title = rel.length ? rel.map(r => `${r.emoji} ${r.name}: ${r.desc}`).join('\n') : '';
 
   $('inv-count').textContent = `(${p.inventory.length}/${CONFIG.inventorySize})`;
   const inCombat = state.mode === 'COMBAT';
@@ -1118,6 +1398,10 @@ function renderStoryPanel() {
     .map(c => `<div class="chron-entry"><b>Tag ${c.day}</b> — ${c.text}</div>`).join('')
     || '<div class="chron-entry">Deine Herrschaft beginnt …</div>';
   el.dungeonStatus.innerHTML = DUNGEONS.map(d => {
+    if (d.endless) {
+      if (!state.cleared.neonhort) return '';
+      return `<div class="dstat">${d.emoji} ${d.name} <span class="st open">Rekord: Tiefe ${abyssBest()}</span></div>`;
+    }
     const cleared = state.cleared[d.id];
     const locked = (d.id === 'giesserei' && !state.cleared.katakomben) || (d.id === 'neonhort' && !state.cleared.giesserei);
     const st = cleared ? '<span class="st done">bezwungen</span>'
@@ -1133,8 +1417,18 @@ function renderDungeonPanel() {
   const d = state.dungeon;
   if (!d) return;
   el.dungeonName.textContent = `${d.def.emoji} ${d.def.name}`;
-  el.depthVal.textContent = `${Math.max(1, d.level)}/${d.def.levels}`;
-  el.depthFill.style.width = `${(Math.max(1, d.level) / d.def.levels) * 100}%`;
+  if (d.def.endless) {
+    // Abgrund: Fortschritt bis zum nächsten Boss
+    const every = CONFIG.abyssBossEvery;
+    const into = d.level % every === 0 && d.level > 0 ? every : d.level % every;
+    $('depth-label').textContent = 'Tiefe';
+    el.depthVal.textContent = `${d.level} · Rekord ${abyssBest()}`;
+    el.depthFill.style.width = `${(into / every) * 100}%`;
+  } else {
+    $('depth-label').textContent = 'Ebene';
+    el.depthVal.textContent = `${Math.max(1, d.level)}/${d.def.levels}`;
+    el.depthFill.style.width = `${(Math.max(1, d.level) / d.def.levels) * 100}%`;
+  }
   el.torchVal.textContent = d.torches;
   el.torchVal.parentElement.classList.toggle('dark', d.torches <= 0);
   const buffs = [];
@@ -1147,11 +1441,14 @@ function renderDungeonPanel() {
   }
   if (d.blessing) buffs.push(`<span class="chip buff" title="${blessingDesc(d.blessing)}">🙏 ${d.blessing.name}${d.blessing.lastRites && d.lastRitesUsed ? ' (Gnade verbraucht)' : ''}</span>`);
   if (d.spoils) buffs.push(`<span class="chip neutral">🎒 Kriegsbeute ${Math.min(d.spoils, CONFIG.spoilsMax)}</span>`);
-  el.runbuffList.innerHTML = buffs.length ? `<div class="chip-row">${buffs.join('')}</div>` : '';
+  const omens = activeMods().map(m => `<span class="chip ${m.curse ? 'debuff' : 'buff'} omen" title="${m.desc}">${m.emoji} ${m.name}</span>`);
+  el.runbuffList.innerHTML =
+    (omens.length ? `<div class="omen-h">Omen</div><div class="chip-row">${omens.join('')}</div>` : '') +
+    (buffs.length ? `<div class="chip-row">${buffs.join('')}</div>` : '');
   el.dquestList.innerHTML = questListHtml();
-  const noReturn = d.level >= d.def.levels - 1;
-  el.retreatBtn.disabled = state.mode !== 'DUNGEON' || noReturn;
-  el.retreatBtn.textContent = noReturn ? '🚪 Kein Zurück mehr' : '🏳️ Rückzug zur Burg';
+  const locked = noReturn(d);
+  el.retreatBtn.disabled = state.mode !== 'DUNGEON' || locked;
+  el.retreatBtn.textContent = locked ? '🚪 Kein Zurück mehr' : '🏳️ Rückzug zur Burg';
 }
 
 const INTENT_TEXT = {
@@ -1180,7 +1477,8 @@ function renderCombatPanel() {
   el.enemyPortrait.textContent = en.def.emoji;
   el.enemyPortrait.classList.toggle('phase2', !!en.phase2);
   el.enemyName.textContent = en.def.name;
-  el.enemyTag.textContent = c.affix ? `${c.affix.name} — ${c.affix.desc}` : (en.def.boss ? (en.phase2 ? '⚠️ PHASE 2' : 'Boss') : '');
+  const abyss = state.dungeon && state.dungeon.def.endless ? ` · Tiefe ${state.dungeon.level}` : '';
+  el.enemyTag.textContent = (c.affix ? `${c.affix.name} — ${c.affix.desc}` : (en.def.boss ? (en.phase2 ? '⚠️ PHASE 2' : 'Boss') : '')) + abyss;
   const pct = clamp((en.hp / en.maxHp) * 100, 0, 100);
   el.enemyHpFill.style.width = `${pct}%`;
   el.enemyHpGhost.style.width = `${pct}%`;
@@ -1211,11 +1509,12 @@ function logRound(n) {
 function renderPips() {
   if (state.mode !== 'COMBAT' || !state.combat) { el.pipsRow.innerHTML = ''; return; }
   const c = state.combat;
-  const cost = state.player.weapon.special.cost;
+  const cost = specialCost();
   let focus = '';
   for (let i = 0; i < CONFIG.focusMax; i++) focus += `<span class="pip ${i < c.focus ? 'on' : ''}">⚡</span>`;
   let combo = '';
-  for (let i = 0; i < CONFIG.comboMax; i++) combo += `<span class="pip ${i < Math.min(c.combo, CONFIG.comboMax) ? 'combo-on' : ''}">🔥</span>`;
+  const cmax = comboMaxEff();
+  for (let i = 0; i < cmax; i++) combo += `<span class="pip ${i < Math.min(c.combo, cmax) ? 'combo-on' : ''}">🔥</span>`;
   el.pipsRow.innerHTML =
     `<span class="pip-group"><span class="pip-label">Fokus (${c.focus}/${cost}⚡ für ✨)</span>${focus}</span>` +
     `<span class="pip-group"><span class="pip-label">Combo</span>${combo}</span>`;
@@ -1244,7 +1543,8 @@ function renderHint() {
   if (!card) { el.hintBar.innerHTML = ''; return; }
   const L = card.labels;
   let h = `◀ <b>${L.left}</b> · <b>${L.right}</b> ▶`;
-  if (state.mode === 'COMBAT') h += ` · ▲ <b>${L.up}</b> · ▼ <b>${L.down}</b>`;
+  if (L.up) h += ` · ▲ <b>${L.up}</b>`;
+  if (L.down) h += ` · ▼ <b>${L.down}</b>`;
   el.hintBar.innerHTML = h + ' · ⌨️ Pfeiltasten';
 }
 
@@ -1275,6 +1575,13 @@ function dealCard(card) {
     el.doorLeft.querySelector('.door-label').textContent = card.doors.left.label;
     el.doorRight.querySelector('.door-ico').textContent = card.doors.right.ico;
     el.doorRight.querySelector('.door-label').textContent = card.doors.right.label;
+    const mid = card.doors.up;
+    el.doorMid.hidden = !mid;
+    el.doorSep.hidden = !!mid;
+    if (mid) {
+      el.doorMid.querySelector('.door-ico').textContent = mid.ico;
+      el.doorMid.querySelector('.door-label').textContent = mid.label;
+    }
   } else {
     el.cardDoors.hidden = true;
   }
@@ -1509,15 +1816,125 @@ function applyStoryFx(fx) {
   return death;
 }
 
+/* ---------- Helfer: Relikte, Omen, Synergien, Texte ---------- */
+const hasRelic = (id) => state.player.relics.includes(id);
+const activeMods = () => state.dungeon ? state.dungeon.mods.map(modById).filter(Boolean) : [];
+const modMul = (key) => activeMods().reduce((m, x) => m * (x[key] ?? 1), 1);
+const modAdd = (key) => activeMods().reduce((m, x) => m + (x[key] || 0), 0);
+const modAny = (key) => activeMods().some(x => x[key]);
+
+function activeSynergy() {
+  const p = state.player;
+  if (!p.trinket) return null;
+  return SYNERGIES.find(s => s.trinket === p.trinket.id && (p.weapon.tags || []).includes(s.tag)) || null;
+}
+const hasSyn = (id) => { const s = activeSynergy(); return !!s && s.id === id; };
+const specialCost = () => Math.max(1, state.player.weapon.special.cost - (hasSyn('resonanz') ? 1 : 0));
+const comboMaxEff = () => CONFIG.comboMax + (hasRelic('kettenbrecher') ? 2 : 0);
+const comboGain = () => (state.player.trinket && state.player.trinket.id === 'sturmkern') ? 2 : 1;
+
+/** Meldet per Toast, wenn durch einen Ausrüstungswechsel eine Synergie entsteht. */
+function announceSynergy(before) {
+  const now = activeSynergy();
+  if (now && (!before || before.id !== now.id)) {
+    Sound.play('special');
+    toast(`🔗 Synergie: ${now.name} — ${now.desc}`, 3200);
+  }
+}
+
+const article = (def, cap = false) => {
+  const a = def.g === 'f' ? 'eine' : 'ein';
+  return cap ? a[0].toUpperCase() + a.slice(1) : a;
+};
+const affixAdj = (affix, def) => affix.name + (def.g === 'f' ? 'e' : 'er');
+const fillText = (t, vars) => t.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+
+/** Alle Texte eines Raumtyps: allgemeine + die des aktuellen Dungeons. */
+function roomTexts(type) {
+  const d = state.dungeon;
+  const own = d && ROOM_TEXTS[d.def.id] ? (ROOM_TEXTS[d.def.id][type] || []) : [];
+  return [...(ROOM_TEXTS.any[type] || []), ...own];
+}
+/** Wählt einen Text (oder stellt den gespeicherten Index wieder her). */
+function pickRoomText(type, idx) {
+  const list = roomTexts(type);
+  const i = Number.isInteger(idx) && idx < list.length ? idx : Math.floor(Math.random() * list.length);
+  return { idx: i, entry: list[i] };
+}
+
+/** Ebene, auf der der nächste Boss wartet (Abgrund: alle n Ebenen). */
+function bossLevel(d, from = d.level + 1) {
+  if (!d.def.endless) return d.def.levels;
+  const e = CONFIG.abyssBossEvery;
+  return Math.max(e, Math.ceil(from / e) * e);
+}
+const levelLabel = (d, lvl = d.level) => d.def.endless ? `Tiefe ${lvl}` : `Ebene ${lvl}/${d.def.levels}`;
+const noReturn = (d) => bossLevel(d) - d.level <= 1;
+
+function abyssBossId(d) {
+  const tier = bossLevel(d, Math.max(1, d.level)) / CONFIG.abyssBossEvery;
+  return d.def.bosses[(tier - 1) % d.def.bosses.length];
+}
+const currentBoss = (d) => BOSSES[d.def.endless ? abyssBossId(d) : d.def.boss];
+
+/** Abgrund-Rekord: läuft über Tode hinweg weiter (eigener localStorage-Schlüssel). */
+const ABYSS_KEY = 'kk-abyss-best';
+function abyssBest() { try { return Number(localStorage.getItem(ABYSS_KEY)) || 0; } catch (e) { return 0; } }
+function recordAbyss(depth) {
+  state.stats.abyssDepth = Math.max(state.stats.abyssDepth || 0, depth);
+  if (depth > abyssBest()) {
+    try { localStorage.setItem(ABYSS_KEY, String(depth)); } catch (e) {}
+  }
+}
+
+/** Gegner-Skalierung aus Omen und Abgrund-Tiefe. */
+function combatScale(enemyDef, boss) {
+  let hp = modMul('enemyHpMul');
+  let dmg = modMul('enemyDmgMul');
+  const d = state.dungeon;
+  if (d && d.def.endless) {
+    if (boss) {
+      const tier = bossLevel(d, Math.max(1, d.level)) / CONFIG.abyssBossEvery;
+      hp *= (CONFIG.abyssBossHp + CONFIG.abyssBossHpStep * (tier - 1)) / enemyDef.hp;
+      dmg *= (CONFIG.abyssBossDmg[enemyDef.id] || 1) * (1 + CONFIG.abyssBossDmgStep * (tier - 1));
+    } else {
+      hp *= CONFIG.abyssHpBase + CONFIG.abyssHpStep * d.level;
+      dmg *= CONFIG.abyssDmgBase + CONFIG.abyssDmgStep * d.level;
+    }
+  }
+  return { hp, dmg };
+}
+
+/** Phönixfeder: fängt tödlichen Schaden einmal pro Expedition ab. Gibt false zurück, wenn der Held stirbt. */
+function survives() {
+  if (state.res.hp > 0) return true;
+  const d = state.dungeon;
+  if (d && hasRelic('phoenixfeder') && !d.phoenixUsed) {
+    d.phoenixUsed = true;
+    state.res.hp = CONFIG.phoenixHp;
+    if (state.combat) {
+      ['poison', 'burn'].forEach(id => removeStatus(state.combat.pStatuses, id));
+      log(`🔥 <span class="heal">Die Phönixfeder verglüht — du erhebst dich mit ${CONFIG.phoenixHp} ❤️!</span>`);
+    }
+    Sound.play('heal');
+    floatNum($('res-hp'), `+${CONFIG.phoenixHp}`, 'heal');
+    toast('🔥 Die Phönixfeder verglüht — du erhebst dich erneut!', 3000);
+    renderResources(); renderLeft();
+    return true;
+  }
+  return false;
+}
+
 /* ============================================================
    DUNGEON-SYSTEM
    ============================================================ */
 function enterDungeon(id) {
   const def = dungeonById(id);
   state.dungeon = {
-    def, level: 0, torches: CONFIG.torchStart + relicMods().torches, steps: 0,
+    def, level: 0, torches: CONFIG.torchStart + relicMods().torches + (hasRelic('laterne') ? 3 : 0), steps: 0,
     run: { dmg: 0, block: 0, crit: 0 },
     spoils: 0, goldStart: state.stats.goldEarned, lastRitesUsed: false,
+    mods: [], seenEvents: [], phoenixUsed: false, bossesSlain: 0,
   };
   applyPrep(state.dungeon);
   state.mode = 'DUNGEON';
@@ -1525,14 +1942,120 @@ function enterDungeon(id) {
   Sound.play('portal');
   renderContext();
   renderLeft();
-  toast(`${def.emoji} ${def.name} — Ebenen: ${def.levels}`);
-  dungeonContinue(def.intro);
+  toast(def.endless ? `${def.emoji} ${def.name} — Rekord: Tiefe ${abyssBest()}` : `${def.emoji} ${def.name} — Ebenen: ${def.levels}`);
+  offerOmen(def.intro);
+}
+
+/* ---------- Omen (Run-Modifikatoren) ---------- */
+function rollOmenPair() {
+  const own = new Set(state.dungeon.mods);
+  const pool = MODS.filter(m => !own.has(m.id));
+  if (pool.length < 2) return null;
+  const a = pick(pool);
+  const b = pick(pool.filter(m => m !== a));
+  return [a.id, b.id];
+}
+function offerOmen(introText = null) {
+  const pair = rollOmenPair();
+  if (!pair) { dungeonContinue(introText); return; }
+  state.mode = 'REWARD';
+  renderContext();
+  dealCard(makeOmenCard(pair, introText));
+}
+function makeOmenCard(pair, introText = null) {
+  const d = state.dungeon;
+  const [a, b] = pair.map(modById);
+  return {
+    kind: 'omen', emoji: '🔮',
+    save: { kind: 'omen', pair, introText },
+    title: 'Omen der Tiefe',
+    text: `Zwei Zeichen glimmen an der Wand. Eines davon wird diese Expedition prägen. ◀ ${a.emoji} ${a.name}: ${a.desc} · ${b.emoji} ${b.name}: ${b.desc} ▶`,
+    caption: `${d.def.name} — Omen ${d.mods.length + 1}`,
+    doors: { left: { ico: a.emoji, label: a.name }, right: { ico: b.emoji, label: b.name } },
+    labels: { left: `${a.emoji} ${a.name}`, right: `${b.emoji} ${b.name}`, up: '', down: '' },
+    onResolve(dir) {
+      addMod(dir === 'left' ? a.id : b.id);
+      dungeonContinue(introText);
+    },
+  };
+}
+function addMod(id) {
+  const d = state.dungeon;
+  const m = modById(id);
+  if (!m || d.mods.includes(id)) return;
+  d.mods.push(id);
+  if (m.torchDelta) d.torches = Math.max(1, d.torches + m.torchDelta);
+  toast(`${m.emoji} Omen: ${m.name} — ${m.desc}`, 2800);
+  renderDungeonPanel();
+}
+/** Zufälliges neues Omen (für Ereignisse) — bevorzugt Flüche. */
+function randomNewMod() {
+  const own = new Set(state.dungeon.mods);
+  const curses = MODS.filter(m => m.curse && !own.has(m.id));
+  const any = MODS.filter(m => !own.has(m.id));
+  const pool = curses.length ? curses : any;
+  return pool.length ? pick(pool).id : null;
+}
+
+/* ---------- Reliktwahl aus drei ---------- */
+function rollRelicOptions() {
+  const pool = RELICS.filter(r => !hasRelic(r.id)).map(r => r.id);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, 3);
+}
+/** Zeigt eine offene Reliktwahl, falls eine aussteht. then: 'continue' | 'victory' | 'abyss'. */
+function offerPendingRelic(then) {
+  if (!state.relicPending) return false;
+  const opts = rollRelicOptions();
+  if (!opts.length) {
+    // Alle Relikte gesammelt — Trostgold
+    state.player.gold += 40 * state.relicPending;
+    toast(`👑 Alle Relikte gehören dir. +${40 * state.relicPending} 🪙`);
+    state.relicPending = 0;
+    renderLeft();
+    return false;
+  }
+  state.mode = 'REWARD';
+  renderContext();
+  dealCard(makeRelicCard(opts, then));
+  return true;
+}
+function makeRelicCard(opts, then) {
+  const rs = opts.map(relicById);
+  const map = rs.length >= 3 ? { left: 0, up: 1, right: 2 } : rs.length === 2 ? { left: 0, right: 1 } : { left: 0, right: 0 };
+  const line = (r) => `${r.emoji} ${r.name}: ${r.desc}`;
+  const text = rs.length >= 3
+    ? `◀ ${line(rs[0])} · ▲ ${line(rs[1])} · ${line(rs[2])} ▶`
+    : rs.map(line).join(' · ');
+  const door = (r) => ({ ico: r.emoji, label: r.name });
+  return {
+    kind: 'relic', emoji: '🏺',
+    save: { kind: 'relic', opts, then },
+    title: 'Reliktwahl',
+    text: `Drei Relikte schimmern im Staub. Nur eines lässt sich lösen, die anderen zerfallen zu Asche. ${text}`,
+    caption: `Relikte bleiben bis zum Tod · ${state.player.relics.length} gesammelt`,
+    doors: { left: door(rs[map.left]), right: door(rs[map.right]), up: map.up !== undefined ? door(rs[map.up]) : null },
+    dirs: map.up !== undefined ? ['left', 'right', 'up'] : ['left', 'right'],
+    labels: { left: line(rs[map.left]).split(':')[0], right: line(rs[map.right]).split(':')[0], up: map.up !== undefined ? line(rs[map.up]).split(':')[0] : '', down: '' },
+    onResolve(dir) {
+      const r = rs[map[dir]];
+      state.player.relics.push(r.id);
+      state.relicPending = Math.max(0, state.relicPending - 1);
+      Sound.play('victory');
+      toast(`🏺 Relikt erhalten: ${r.emoji} ${r.name}`, 2600);
+      state.chronicle.push({ day: state.day, text: `Relikt gefunden: ${r.emoji} ${r.name}` });
+      state.mode = 'DUNGEON';
+      renderLeft();
+      afterFromTag(then)();
+    },
+  };
 }
 
 /** Verbraucht eine Fackel (Ewige Fackel: jeder 2. Wechsel frei). Bei 0: Dunkelheits-Schaden. */
 function consumeTorch() {
   const d = state.dungeon;
   d.steps++;
+  if (d.def.endless) recordAbyss(d.level);
   const free = state.player.trinket && state.player.trinket.id === 'ewigefackel' && d.steps % 2 === 0;
   if (d.torches > 0) {
     if (!free) d.torches--;
@@ -1541,7 +2064,7 @@ function consumeTorch() {
     floatNum($('res-hp'), `−${CONFIG.darkDmg}`, 'dmg');
     shake();
     toast(`🌑 Die Dunkelheit nagt an dir (−${CONFIG.darkDmg} ❤️)`);
-    if (state.res.hp <= 0 && !tryLastRites()) { gameOver(DEATHS.darkness); return false; }
+    if (!survives() && !tryLastRites()) { gameOver(DEATHS.darkness); return false; }
   }
   renderDungeonPanel();
   renderResources();
@@ -1556,12 +2079,14 @@ function dungeonContinue(introText = null) {
   questEvent('depth', { level: d.level });
   questEvent('gold', { amount: runGold() });
   renderContext();
+  if (offerPendingRelic('continue')) return;
   const next = d.level + 1;
-  if (next >= d.def.levels) {
-    d.level = d.def.levels;
+  const bossAt = bossLevel(d);
+  if (next >= bossAt) {
+    d.level = bossAt;
     if (!consumeTorch()) return;
     dealCard(makeBossCard());
-  } else if (next === d.def.levels - 1) {
+  } else if (next === bossAt - 1) {
     d.level = next;
     if (!consumeTorch()) return;
     dealCard(makeAntechamberCard());
@@ -1571,24 +2096,27 @@ function dungeonContinue(introText = null) {
 }
 
 function rollDoor() {
-  return { type: pickWeighted(ROOM_WEIGHTS), hidden: Math.random() < 0.35 };
+  const w = { ...ROOM_WEIGHTS };
+  activeMods().forEach(m => { if (m.roomMul) for (const [k, v] of Object.entries(m.roomMul)) w[k] = (w[k] || 0) * v; });
+  return { type: pickWeighted(w), hidden: Math.random() < 0.35 };
 }
 
-function makeCrossroadCard(targetLevel, introText = null, savedLeft = null, savedRight = null) {
+function makeCrossroadCard(targetLevel, introText = null, saved = {}) {
   const d = state.dungeon;
-  let left = savedLeft || rollDoor();
-  let right = savedRight || rollDoor();
-  if (!savedLeft && !savedRight && left.type === right.type) right = rollDoor();
+  let left = saved.left || rollDoor();
+  let right = saved.right || rollDoor();
+  if (!saved.left && !saved.right && left.type === right.type) right = rollDoor();
+  const t = pickRoomText('crossroad', saved.textIdx);
   const doorInfo = (door) => door.hidden
     ? { ico: '❓', label: 'Unbekannt' }
     : { ico: ROOM_META[door.type].ico, label: ROOM_META[door.type].label };
   return {
     kind: 'crossroad',
     emoji: '⛩️',
-    save: { kind: 'crossroad', targetLevel, left, right, introText },
+    save: { kind: 'crossroad', targetLevel, left, right, introText, textIdx: t.idx },
     title: `Weggabelung`,
-    text: introText || 'Zwei Durchgänge liegen vor dir. Deine Fackel reicht nicht weit genug, um beide zu deuten.',
-    caption: `${d.def.name} — vor Ebene ${targetLevel}`,
+    text: introText || t.entry,
+    caption: `${d.def.name} — vor ${d.def.endless ? 'Tiefe' : 'Ebene'} ${targetLevel}`,
     doors: { left: doorInfo(left), right: doorInfo(right) },
     labels: {
       left: `Linke Tür: ${doorInfo(left).label}`,
@@ -1615,24 +2143,89 @@ function makeEnemyInstance(defOrId, { affix = null } = {}) {
   };
 }
 
+function healHp(n) {
+  const before = state.res.hp;
+  state.res.hp = clamp(state.res.hp + n, 0, 100);
+  const diff = Math.round(state.res.hp - before);
+  if (diff) floatNum($('res-hp'), `${diff > 0 ? '+' : ''}${diff}`, diff > 0 ? 'heal' : 'dmg');
+  return diff;
+}
+
+/** Prüft die Kosten einer Ereignis-Option (Gold/Fackeln/❤️). */
+function eventCostCheck(side) {
+  const fx = side.fx || {};
+  const need = { ...(side.need || {}) };
+  if (fx.gold < 0) need.gold = Math.max(need.gold || 0, -fx.gold);
+  if (fx.torch < 0) need.torch = Math.max(need.torch || 0, -fx.torch);
+  if (fx.hp < 0) need.hp = Math.max(need.hp || 0, -fx.hp);
+  if (need.gold && state.player.gold < need.gold) return `Zu wenig Gold (${need.gold} 🪙 nötig).`;
+  if (need.torch && state.dungeon.torches < need.torch) return `Zu wenig Licht (${need.torch} 🔥 nötig).`;
+  if (need.hp && state.res.hp <= need.hp) return 'Zu geschwächt dafür.';
+  return true;
+}
+
+/** Wendet Ereignis-Effekte an und führt die Expedition fort (ggf. über Kampf oder Beute). */
+function applyDungeonFx(fx, msg = null) {
+  const d = state.dungeon;
+  if (fx.gamble) {
+    const g = fx.gamble;
+    const win = Math.random() < g.p;
+    if (win) Sound.play('coin'); else shake();
+    applyDungeonFx(win ? g.win : g.lose, win ? g.winMsg : g.loseMsg);
+    return;
+  }
+  const notes = [];
+  if (fx.hp) { healHp(fx.hp); if (fx.hp < 0) playerHitFx(); }
+  if (fx.gold) {
+    state.player.gold = Math.max(0, state.player.gold + fx.gold);
+    if (fx.gold > 0) { state.stats.goldEarned += fx.gold; Sound.play('coin'); }
+  }
+  if (fx.torch) d.torches = Math.max(0, d.torches + fx.torch);
+  if (fx.dmg) { d.run.dmg += fx.dmg; notes.push(`+${fx.dmg} Schaden (Run)`); }
+  if (fx.block) { d.run.block += fx.block; notes.push(`+${fx.block} Block (Run)`); }
+  if (fx.crit) { d.run.crit += fx.crit; notes.push(`+${Math.round(fx.crit * 100)} % Crit (Run)`); }
+  for (let i = 0; i < (fx.potion || 0); i++) {
+    if (state.player.potions.includes(null)) { const pt = pick(POTIONS); takePotion(pt); notes.push(`${pt.emoji} ${pt.name}`); }
+    else { state.player.gold += CONFIG.potionValue; notes.push(`Beutel voll: +${CONFIG.potionValue} 🪙`); }
+  }
+  if (fx.mod) { const id = fx.mod === 'random' ? randomNewMod() : fx.mod; if (id) addMod(id); }
+  if (fx.relic) state.relicPending++;
+  if (fx.skip) {
+    const before = d.level;
+    d.level = Math.max(d.level, Math.min(bossLevel(d) - 2, d.level + fx.skip));
+    if (d.level > before) notes.push(`Abkürzung: ${d.level - before} ${d.level - before > 1 ? 'Ebenen' : 'Ebene'} übersprungen`);
+    if (d.def.endless) recordAbyss(d.level);
+  }
+  if (msg || notes.length) toast([msg, ...notes].filter(Boolean).join(' · '), 2800);
+  renderResources(); renderLeft(); renderDungeonPanel();
+  if (!survives() && !tryLastRites()) { gameOver(DEATHS.hp_story); return; }
+  if (fx.fight) {
+    const enemyDef = fx.fight === 'random' ? ENEMIES[pick(d.def.enemies)] : ENEMIES[fx.fight];
+    const affix = fx.elite ? pick(AFFIXES) : null;
+    startCombat(makeEnemyInstance(enemyDef, { affix }), { elite: !!fx.elite, affix, after: dungeonContinue });
+    return;
+  }
+  if (fx.loot) { startReward([rollGearLoot(fx.loot)], dungeonContinue); return; }
+  dungeonContinue();
+}
+
 function makeRoomCard(type, saved = {}) {
   const d = state.dungeon;
-  const meta = ROOM_META[type];
-  const caption = `${d.def.name} — Ebene ${d.level}/${d.def.levels}`;
+  const caption = `${d.def.name} — ${levelLabel(d)}`;
 
   switch (type) {
     case 'fight': case 'elite': {
       const elite = type === 'elite';
       const affix = elite ? (saved.affix ? AFFIXES.find(a => a.id === saved.affix) : pick(AFFIXES)) : null;
       const enemyDef = ENEMIES[saved.enemyId] || ENEMIES[pick(d.def.enemies)];
-      const cost = elite ? CONFIG.sneakCostElite : CONFIG.sneakCost;
+      const cost = Math.max(1, (elite ? CONFIG.sneakCostElite : CONFIG.sneakCost) - (hasRelic('schattenumhang') ? 1 : 0));
+      const t = pickRoomText(type, saved.textIdx);
+      const vars = { Ein: article(enemyDef, true), ein: article(enemyDef), e: enemyDef.name, a: affix ? affix.name : '', ad: affix ? affix.desc : '' };
       return {
         kind: 'room', emoji: enemyDef.emoji,
-        save: { kind: 'room', roomType: type, enemyId: enemyDef.id, affix: affix ? affix.id : null },
-        title: elite ? `${affix.name}er ${enemyDef.name}` : enemyDef.name,
-        text: elite
-          ? `Ein ${enemyDef.name} — aber falsch, größer, zorniger. ${affix.name}: ${affix.desc}. Der Umweg wäre lang und dunkel.`
-          : `Ein ${enemyDef.name} versperrt dir den Weg. Du könntest dich im Schatten vorbeistehlen — wenn das Licht reicht.`,
+        save: { kind: 'room', roomType: type, enemyId: enemyDef.id, affix: affix ? affix.id : null, textIdx: t.idx },
+        title: elite ? `${affixAdj(affix, enemyDef)} ${enemyDef.name}` : enemyDef.name,
+        text: fillText(t.entry, vars),
         caption,
         labels: { left: `Vorbeischleichen (−${cost} 🔥)`, right: 'Angreifen!', up: '', down: '' },
         onResolve(dir) {
@@ -1642,122 +2235,133 @@ function makeRoomCard(type, saved = {}) {
             toast(`🤫 Vorbeigeschlichen (−${cost} 🔥)`);
             dungeonContinue();
           } else {
-            if (dir === 'left') toast('🌑 Zu dunkel zum Schleichen — er hat dich gewittert!');
+            if (dir === 'left') toast('🌑 Zu dunkel zum Schleichen — es hat dich gewittert!');
             startCombat(makeEnemyInstance(enemyDef, { affix }), { elite, affix, after: dungeonContinue });
           }
         },
       };
     }
-    case 'treasure': return {
-      kind: 'room', save: { kind: 'room', roomType: 'treasure' }, emoji: '🧰', title: 'Verstaubte Truhe',
-      text: 'Eine Truhe, halb im Schutt versunken. Das Schloss ist längst Rost — aber Truhen in der Tiefe haben manchmal Zähne.',
-      caption,
-      labels: { left: 'Stehen lassen', right: 'Öffnen', up: '', down: '' },
-      onResolve(dir) {
-        if (dir === 'left') { toast('Du lässt die Truhe unberührt.'); dungeonContinue(); return; }
-        if (Math.random() < CONFIG.mimicChance) {
-          toast('😱 Die Truhe hat Zähne — eine MIMIK!');
-          startCombat(makeEnemyInstance(ENEMIES.mimic), { elite: true, after: dungeonContinue });
-        } else {
-          const gold = rndInt(12, 28);
-          state.player.gold += gold;
-          state.stats.goldEarned += gold;
-          floatNum(el.swipeCard, `+${gold} 🪙`, 'heal');
-          renderLeft();
-          startReward([rollGearLoot('chest')], dungeonContinue, `In der Truhe: ${gold} Gold — und etwas Glänzendes.`);
-        }
-      },
-    };
-    case 'altar': return {
-      kind: 'room', save: { kind: 'room', roomType: 'altar' }, emoji: '🕯️', title: 'Vergessener Altar',
-      text: 'Ein Altar aus schwarzem Stein. Die Inschrift verspricht Kraft für Blut — oder Licht für ein stilles Gebet.',
-      caption,
-      labels: { left: `Beten (+${CONFIG.altarTorches} 🔥)`, right: `${CONFIG.altarHpCost} ❤️ opfern (Segen)`, up: '', down: '' },
-      canSwipe(dir) {
-        if (dir === 'right' && state.res.hp <= CONFIG.altarHpCost) return 'Zu geschwächt für ein Blutopfer.';
-        return true;
-      },
-      onResolve(dir) {
-        if (dir === 'left') {
-          d.torches += CONFIG.altarTorches;
-          toast(`🙏 Dein Gebet wird erhört: +${CONFIG.altarTorches} 🔥`);
-        } else {
-          state.res.hp = clamp(state.res.hp - CONFIG.altarHpCost, 0, 100);
-          floatNum($('res-hp'), `−${CONFIG.altarHpCost}`, 'dmg');
-          const buff = pick(['dmg', 'block', 'crit']);
-          if (buff === 'dmg') { d.run.dmg += 3; toast('🩸 Segen des Zorns: +3 Schaden für diesen Run'); }
-          if (buff === 'block') { d.run.block += 3; toast('🩸 Segen des Steins: +3 Block für diesen Run'); }
-          if (buff === 'crit') { d.run.crit += 0.10; toast('🩸 Segen des Auges: +10 % Crit für diesen Run'); }
-        }
-        renderDungeonPanel(); renderResources(); renderLeft();
-        dungeonContinue();
-      },
-    };
+    case 'treasure': {
+      const t = pickRoomText('treasure', saved.textIdx);
+      return {
+        kind: 'room', save: { kind: 'room', roomType: 'treasure', textIdx: t.idx }, emoji: '🧰', title: t.entry.title,
+        text: t.entry.text,
+        caption,
+        labels: { left: 'Stehen lassen', right: 'Öffnen', up: '', down: '' },
+        onResolve(dir) {
+          if (dir === 'left') { toast('Du lässt die Truhe unberührt.'); dungeonContinue(); return; }
+          const mimic = (CONFIG.mimicChance + modAdd('mimicAdd')) * (hasRelic('gluecksmuenze') ? 0.5 : 1);
+          if (Math.random() < mimic) {
+            toast('😱 Die Truhe hat Zähne — eine MIMIK!');
+            startCombat(makeEnemyInstance(ENEMIES.mimic), { elite: true, after: dungeonContinue });
+          } else {
+            const gold = Math.round(rndInt(12, 28) * modMul('chestGoldMul')) + (hasRelic('gluecksmuenze') ? 10 : 0);
+            state.player.gold += gold;
+            state.stats.goldEarned += gold;
+            floatNum(el.swipeCard, `+${gold} 🪙`, 'heal');
+            renderLeft();
+            startReward([rollGearLoot(modAny('chestElite') ? 'elite' : 'chest')], dungeonContinue, `Darin: ${gold} Gold — und etwas Glänzendes.`);
+          }
+        },
+      };
+    }
+    case 'altar': {
+      const t = pickRoomText('altar', saved.textIdx);
+      const hpCost = CONFIG.altarHpCost + modAdd('altarCostAdd');
+      return {
+        kind: 'room', save: { kind: 'room', roomType: 'altar', textIdx: t.idx }, emoji: '🕯️', title: t.entry.title,
+        text: t.entry.text,
+        caption,
+        labels: { left: `Beten (+${CONFIG.altarTorches} 🔥)`, right: `${hpCost} ❤️ opfern (Segen)`, up: '', down: '' },
+        canSwipe(dir) {
+          if (dir === 'right' && state.res.hp <= hpCost) return 'Zu geschwächt für ein Blutopfer.';
+          return true;
+        },
+        onResolve(dir) {
+          if (dir === 'left') {
+            d.torches += CONFIG.altarTorches;
+            toast(`🙏 Dein Gebet wird erhört: +${CONFIG.altarTorches} 🔥`);
+          } else {
+            state.res.hp = clamp(state.res.hp - hpCost, 0, 100);
+            floatNum($('res-hp'), `−${hpCost}`, 'dmg');
+            const buff = pick(['dmg', 'block', 'crit']);
+            if (buff === 'dmg') { d.run.dmg += 3; toast('🩸 Segen des Zorns: +3 Schaden für diesen Run'); }
+            if (buff === 'block') { d.run.block += 3; toast('🩸 Segen des Steins: +3 Block für diesen Run'); }
+            if (buff === 'crit') { d.run.crit += 0.10; toast('🩸 Segen des Auges: +10 % Crit für diesen Run'); }
+          }
+          renderDungeonPanel(); renderResources(); renderLeft();
+          dungeonContinue();
+        },
+      };
+    }
     case 'merchant': {
       d.offers = makeMerchantOffers();
+      d.merchantText = pickRoomText('merchant').idx;
       return makeMerchantCard(0);
     }
-    case 'campfire': return {
-      kind: 'room', save: { kind: 'room', roomType: 'campfire' }, emoji: '⛺', title: 'Verlassenes Lager',
-      text: 'Glut, die noch warm ist, und ein Wetzstein daneben. Wer auch immer hier rastete — er hatte es eilig.',
-      caption,
-      labels: { left: `Rasten (+${CONFIG.campfireHeal} ❤️)`, right: `Waffe schärfen (+${CONFIG.sharpenBonus} Schaden)`, up: '', down: '' },
-      onResolve(dir) {
-        if (dir === 'left') {
-          const before = state.res.hp;
-          state.res.hp = clamp(state.res.hp + CONFIG.campfireHeal, 0, 100);
-          floatNum($('res-hp'), `+${Math.round(state.res.hp - before)}`, 'heal');
-          toast('⛺ Du rastest am Feuer.');
-        } else {
-          d.run.dmg += CONFIG.sharpenBonus;
-          toast(`🔪 Klinge geschärft: +${CONFIG.sharpenBonus} Schaden für diesen Run`);
-        }
-        renderResources(); renderLeft(); renderDungeonPanel();
-        dungeonContinue();
-      },
-    };
-    case 'trap': return {
-      kind: 'room', save: { kind: 'room', roomType: 'trap' }, emoji: '🕸️', title: 'Alte Fallgrube',
-      text: 'Der Boden vor dir ist eingebrochen — rostige Spitzen glitzern unten. Ein schmaler Sims führt außen herum, aber er kostet Zeit und Licht.',
-      caption,
-      labels: { left: 'Vorsichtig umgehen (−1 🔥)', right: 'Riskant hinüberspringen', up: '', down: '' },
-      onResolve(dir) {
-        if (dir === 'left') {
-          if (!consumeTorch()) return;
-          toast('🐾 Sicher umgangen — eine Fackel weniger.');
-          dungeonContinue();
-        } else if (Math.random() < CONFIG.trapFailChance) {
-          state.res.hp = clamp(state.res.hp - CONFIG.trapDmg, 0, 100);
-          floatNum($('res-hp'), `−${CONFIG.trapDmg}`, 'dmg');
-          shake(true); playerHitFx();
-          toast(`🩸 Abgerutscht! −${CONFIG.trapDmg} ❤️`);
-          renderResources();
-          if (state.res.hp <= 0 && !tryLastRites()) { gameOver(DEATHS.hp_story); return; }
-          dungeonContinue();
-        } else {
-          toast('🤸 Sauber gelandet!');
-          dungeonContinue();
-        }
-      },
-    };
-    case 'event': {
-      const idx = Number.isInteger(saved.eventIdx) ? saved.eventIdx : Math.floor(Math.random() * d.def.events.length);
-      const ev = d.def.events[idx];
+    case 'campfire': {
+      const t = pickRoomText('campfire', saved.textIdx);
+      const heal = Math.round(CONFIG.campfireHeal * modMul('campfireMul')) + (hasRelic('kraeuterbeutel') ? 15 : 0);
       return {
-        kind: 'room', save: { kind: 'room', roomType: 'event', eventIdx: idx }, emoji: ev.emoji, title: ev.title, text: ev.text, caption,
-        labels: { left: ev.left.label, right: ev.right.label, up: '', down: '' },
+        kind: 'room', save: { kind: 'room', roomType: 'campfire', textIdx: t.idx }, emoji: '⛺', title: t.entry.title,
+        text: t.entry.text,
+        caption,
+        labels: { left: `Rasten (+${heal} ❤️)`, right: `Waffe schärfen (+${CONFIG.sharpenBonus} Schaden)`, up: '', down: '' },
         onResolve(dir) {
-          const fx = (dir === 'left' ? ev.left : ev.right).fx;
-          if (fx.hp) {
-            const before = state.res.hp;
-            state.res.hp = clamp(state.res.hp + fx.hp, 0, 100);
-            floatNum($('res-hp'), `${fx.hp > 0 ? '+' : ''}${Math.round(state.res.hp - before)}`, fx.hp > 0 ? 'heal' : 'dmg');
+          if (dir === 'left') {
+            healHp(heal);
+            toast('⛺ Du rastest am Feuer.');
+          } else {
+            d.run.dmg += CONFIG.sharpenBonus;
+            toast(`🔪 Klinge geschärft: +${CONFIG.sharpenBonus} Schaden für diesen Run`);
           }
-          if (fx.gold) { state.player.gold += fx.gold; state.stats.goldEarned += Math.max(0, fx.gold); }
-          if (fx.torch) d.torches += fx.torch;
           renderResources(); renderLeft(); renderDungeonPanel();
           dungeonContinue();
         },
+      };
+    }
+    case 'trap': {
+      const t = pickRoomText('trap', saved.textIdx);
+      return {
+        kind: 'room', save: { kind: 'room', roomType: 'trap', textIdx: t.idx }, emoji: '🕸️', title: t.entry.title,
+        text: t.entry.text,
+        caption,
+        labels: { left: 'Vorsichtig umgehen (−1 🔥)', right: 'Riskant hinüber', up: '', down: '' },
+        onResolve(dir) {
+          if (dir === 'left') {
+            if (!consumeTorch()) return;
+            toast('🐾 Sicher umgangen — eine Fackel weniger.');
+            dungeonContinue();
+          } else if (Math.random() < CONFIG.trapFailChance) {
+            state.res.hp = clamp(state.res.hp - CONFIG.trapDmg, 0, 100);
+            floatNum($('res-hp'), `−${CONFIG.trapDmg}`, 'dmg');
+            shake(true); playerHitFx();
+            toast(`🩸 Erwischt! −${CONFIG.trapDmg} ❤️`);
+            renderResources();
+            if (!survives() && !tryLastRites()) { gameOver(DEATHS.hp_story); return; }
+            dungeonContinue();
+          } else {
+            toast('🤸 Sauber durchgekommen!');
+            dungeonContinue();
+          }
+        },
+      };
+    }
+    case 'event': {
+      const evs = d.def.events;
+      let idx = saved.eventIdx;
+      if (!Number.isInteger(idx) || !evs[idx]) {
+        // Kein Ereignis doppelt pro Expedition, solange noch ungesehene übrig sind
+        const unseen = evs.map((_, i) => i).filter(i => !d.seenEvents.includes(i));
+        idx = pick(unseen.length ? unseen : evs.map((_, i) => i));
+        d.seenEvents.push(idx);
+      }
+      const ev = evs[idx];
+      return {
+        kind: 'room', save: { kind: 'room', roomType: 'event', eventIdx: idx }, emoji: ev.emoji, title: ev.title, text: ev.text, caption,
+        labels: { left: ev.left.label, right: ev.right.label, up: '', down: '' },
+        canSwipe(dir) { return eventCostCheck(dir === 'left' ? ev.left : ev.right); },
+        onResolve(dir) { applyDungeonFx((dir === 'left' ? ev.left : ev.right).fx || {}); },
       };
     }
   }
@@ -1765,16 +2369,17 @@ function makeRoomCard(type, saved = {}) {
 
 function makeMerchantOffers() {
   const offers = [];
+  const disc = modMul('merchantMul');
   for (let i = 0; i < 3; i++) {
     const roll = pickWeighted({ potion: 40, gear: 40, torch: 20 });
     if (roll === 'potion') {
       const p = pick(POTIONS);
-      offers.push({ type: 'potion', item: p, price: Math.round(CONFIG.potionValue * CONFIG.merchantMul) });
+      offers.push({ type: 'potion', item: p, price: Math.round(CONFIG.potionValue * CONFIG.merchantMul * disc) });
     } else if (roll === 'torch') {
-      offers.push({ type: 'torch', n: 4, price: Math.round(CONFIG.torchValue * 2) });
+      offers.push({ type: 'torch', n: 4, price: Math.round(CONFIG.torchValue * 2 * disc) });
     } else {
       const g = rollGearLoot('merchant');
-      offers.push({ type: 'gear', item: g, price: Math.round(CONFIG.rarityValue[g.def.rarity] * CONFIG.merchantMul) });
+      offers.push({ type: 'gear', item: g, price: Math.round(CONFIG.rarityValue[g.def.rarity] * CONFIG.merchantMul * disc) });
     }
   }
   return offers;
@@ -1784,12 +2389,12 @@ function makeMerchantCard(idx) {
   const d = state.dungeon;
   const o = d.offers[idx];
   const name = o.type === 'torch' ? `Fackelbündel (+${o.n} 🔥)` : (o.type === 'gear' ? o.item.def.name : o.item.name);
-  const emoji = o.type === 'torch' ? '🔥' : (o.type === 'gear' ? o.item.def.emoji : o.item.emoji);
   const detail = o.type === 'gear' ? gearDetail(o.item) : (o.type === 'potion' ? o.item.desc : 'Licht für die Tiefe');
+  const intro = pickRoomText('merchant', d.merchantText).entry;
   return {
     kind: 'room', save: { kind: 'merchant', idx }, emoji: '🧙', title: `Angebot ${idx + 1}/3: ${name}`,
-    text: `Ein vermummter Händler breitet seine Waren aus. „${name} — ${detail}. Für dich: ${o.price} Gold."`,
-    caption: `${d.def.name} — Ebene ${d.level}/${d.def.levels} · 🪙 ${state.player.gold} Gold`,
+    text: `${intro} „${name} — ${detail}. Für dich: ${o.price} Gold."`,
+    caption: `${d.def.name} — ${levelLabel(d)} · 🪙 ${state.player.gold} Gold`,
     labels: { left: 'Weitergehen', right: `Kaufen (−${o.price} 🪙)`, up: '', down: '' },
     canSwipe(dir) {
       if (dir !== 'right') return true;
@@ -1815,17 +2420,18 @@ function makeMerchantCard(idx) {
 
 function makeAntechamberCard() {
   const d = state.dungeon;
-  const boss = BOSSES[d.def.boss];
+  const boss = currentBoss(d);
+  const heal = CONFIG.antechamberHeal + (hasRelic('kraeuterbeutel') ? 15 : 0);
   return {
     kind: 'room', save: { kind: 'antechamber' }, emoji: '🚪', title: 'Die Vorkammer',
-    text: `Hinter dem Tor wummert etwas Gewaltiges: ${boss.name} wartet. Dies ist der letzte Ort zum Atemholen — dahinter gibt es kein Zurück.`,
-    caption: `${d.def.name} — Ebene ${d.level}/${d.def.levels} · Point of no Return`,
-    labels: { left: `Rasten (+${CONFIG.antechamberHeal} ❤️)`, right: 'Klinge wetzen (+2 Schaden)', up: '', down: '' },
+    text: d.def.endless
+      ? `Aus der Tiefe dringt ein vertrautes Grollen: ${boss.name} — oder das, was der Abgrund aus ihm gemacht hat. Dahinter gibt es kein Zurück.`
+      : `Hinter dem Tor wummert etwas Gewaltiges: ${boss.name} wartet. Dies ist der letzte Ort zum Atemholen — dahinter gibt es kein Zurück.`,
+    caption: `${d.def.name} — ${levelLabel(d)} · Point of no Return`,
+    labels: { left: `Rasten (+${heal} ❤️)`, right: 'Klinge wetzen (+2 Schaden)', up: '', down: '' },
     onResolve(dir) {
       if (dir === 'left') {
-        const before = state.res.hp;
-        state.res.hp = clamp(state.res.hp + CONFIG.antechamberHeal, 0, 100);
-        floatNum($('res-hp'), `+${Math.round(state.res.hp - before)}`, 'heal');
+        healHp(heal);
         toast('😮‍💨 Ein letzter ruhiger Atemzug.');
       } else {
         d.run.dmg += 2;
@@ -1839,14 +2445,16 @@ function makeAntechamberCard() {
 
 function makeBossCard() {
   const d = state.dungeon;
-  const boss = BOSSES[d.def.boss];
+  const boss = currentBoss(d);
   return {
     kind: 'room', save: { kind: 'boss' }, emoji: boss.emoji, title: boss.name,
-    text: `Das Tor birst. ${boss.name} erhebt sich vor dir — Herr über ${d.def.name}. Es gibt nur einen Weg zurück ans Tageslicht: durch ihn hindurch.`,
-    caption: `${d.def.name} — Ebene ${d.def.levels}/${d.def.levels} · BOSS`,
+    text: d.def.endless
+      ? `${boss.name} erhebt sich aus dem Nichts, größer als je zuvor, die Augen leer und schwarz. Der Abgrund hat ihn zurückgeholt — für dich.`
+      : `Das Tor birst. ${boss.name} erhebt sich vor dir — Herr über ${d.def.name}. Es gibt nur einen Weg zurück ans Tageslicht: durch ihn hindurch.`,
+    caption: `${d.def.name} — ${levelLabel(d)} · BOSS`,
     labels: { left: 'Angriff!', right: 'Angriff!', up: '', down: '' },
     onResolve() {
-      startCombat(makeEnemyInstance(boss), { boss: true, after: dungeonVictory });
+      startCombat(makeEnemyInstance(boss), { boss: true, after: d.def.endless ? abyssBossVictory : dungeonVictory });
     },
   };
 }
@@ -1854,8 +2462,8 @@ function makeBossCard() {
 function retreat() {
   const d = state.dungeon;
   if (!d || state.mode !== 'DUNGEON' || inputLocked) return;
-  if (d.level >= d.def.levels - 1) return;
-  state.chronicle.push({ day: state.day, text: `Rückzug zur Burg — ${d.def.name} wartet weiter.` });
+  if (noReturn(d)) return;
+  state.chronicle.push({ day: state.day, text: d.def.endless ? `Aus dem Abgrund zurückgekehrt (Tiefe ${d.level}).` : `Rückzug zur Burg — ${d.def.name} wartet weiter.` });
   state.dungeon = null;
   state.combat = null;
   state.mode = 'STORY';
@@ -1864,14 +2472,9 @@ function retreat() {
   finishExpedition(d);
 }
 
-function dungeonVictory() {
-  const d = state.dungeon;
-  const name = d.def.name;
-  state.cleared[d.def.id] = true;
-  state.stats.dungeons++;
-  metaOnDungeonCleared(d.def.id);
-  state.chronicle.push({ day: state.day, text: `<b>${BOSSES[d.def.boss].name} bezwungen!</b> ${name} ist befreit.` });
-  // Triumph-Bonus, bewusst bei 90 gekappt — ein Sieg soll nie den 100er-Tod auslösen
+/** Rückkehr nach einem Boss: Triumph-Bonus fürs Reich, bewusst bei 90 gekappt. */
+function returnTriumphant(d, chronText, toastText) {
+  state.chronicle.push({ day: state.day, text: chronText });
   for (const k of ['army', 'faith', 'treasury']) {
     if (state.res[k] < CONFIG.bossReturnCap) {
       state.res[k] = Math.min(CONFIG.bossReturnCap, state.res[k] + CONFIG.bossReturnRes);
@@ -1881,7 +2484,7 @@ function dungeonVictory() {
   state.dungeon = null;
   state.mode = 'STORY';
   renderContext(); renderLeft();
-  toast(`🏆 ${name} bezwungen! Das Reich jubelt.`, 3200);
+  toast(toastText, 3200);
   finishExpedition(d);
 }
 
@@ -2185,16 +2788,62 @@ function questListHtml() {
   }).join('');
 }
 
+function dungeonVictory() {
+  if (offerPendingRelic('victory')) return;
+  const d = state.dungeon;
+  state.cleared[d.def.id] = true;
+  state.stats.dungeons++;
+  metaOnDungeonCleared(d.def.id);
+  returnTriumphant(d, `<b>${BOSSES[d.def.boss].name} bezwungen!</b> ${d.def.name} ist befreit.`, `🏆 ${d.def.name} bezwungen! Das Reich jubelt.`);
+}
+
+/** Abgrund-Boss besiegt: Reliktwahl, dann Aufstieg oder tiefer hinab. */
+function abyssBossVictory() {
+  if (offerPendingRelic('abyss')) return;
+  const d = state.dungeon;
+  d.bossesSlain++;
+  recordAbyss(d.level);
+  state.chronicle.push({ day: state.day, text: `<b>Abgrund, Tiefe ${d.level}:</b> ${currentBoss(d).name} erneut bezwungen.` });
+  state.mode = 'REWARD';
+  renderContext();
+  dealCard(makeAbyssGateCard());
+}
+
+function makeAbyssGateCard() {
+  const d = state.dungeon;
+  const best = abyssBest();
+  return {
+    kind: 'room', save: { kind: 'abyssgate' }, emoji: '🌀', title: `Tiefe ${d.level}`,
+    text: `Der Wächter zerfällt. Ein Lichtschacht führt nach oben zur Burg — und eine Treppe weiter ins Schwarze. Dein Rekord: Tiefe ${best}. Wer weitergeht, nimmt ein neues Omen auf sich.`,
+    caption: `${d.def.name} · ${d.mods.length} Omen aktiv`,
+    labels: { left: 'Aufsteigen (Triumph)', right: `Tiefer hinab (+${CONFIG.abyssDescendTorches} 🔥, neues Omen)`, up: '', down: '' },
+    onResolve(dir) {
+      if (dir === 'left') {
+        returnTriumphant(d, `<b>Aus dem Abgrund aufgestiegen</b> — Tiefe ${d.level} erreicht.`, `🏆 Zurück aus Tiefe ${d.level}! Das Reich staunt.`);
+      } else {
+        d.torches += CONFIG.abyssDescendTorches;
+        offerOmen();
+      }
+    },
+  };
+}
+
 /* ============================================================
    KAMPF-SYSTEM
    ============================================================ */
 function startCombat(enemy, { elite = false, boss = false, affix = null, after = null } = {}) {
   const p = state.player;
+  const sc = combatScale(enemy.def, boss);
+  enemy.maxHp = Math.max(1, Math.round(enemy.maxHp * sc.hp));
+  enemy.hp = hasRelic('sanduhr') ? Math.round(enemy.maxHp * 0.9) : enemy.maxHp;
+  if (hasRelic('glutherz')) addStatus(enemy.statuses, 'burn', 3, 2);
+  const focus = ((p.trinket && p.trinket.id === 'fokuskristall') ? 2 : 0) + (hasRelic('kriegstrommel') ? 1 : 0) + modAdd('startFocus');
   state.combat = {
     enemy, elite, boss, affix,
+    dmgMul: sc.dmg,
     after: after || dungeonContinue,
     round: 1,
-    focus: (p.trinket && p.trinket.id === 'fokuskristall') ? 2 : 0,
+    focus: Math.min(CONFIG.focusMax, focus),
     combo: 0,
     pStatuses: [],
     playerBlocked: false, playerBlockVal: 0,
@@ -2216,6 +2865,7 @@ function makeCombatCard() {
   const en = c.enemy;
   const s = calcStats();
   const w = state.player.weapon;
+  const cost = specialCost();
   const pot = state.player.potions.find(Boolean);
   const { main } = intentLine(c.intent);
   return {
@@ -2228,11 +2878,11 @@ function makeCombatCard() {
     labels: {
       left: `Blocken (${s.block}🛡️)`,
       right: `Angreifen (${s.min}–${s.max})`,
-      up: `${w.special.name} (${w.special.cost}⚡)`,
+      up: `${w.special.name} (${cost}⚡)`,
       down: pot ? `${pot.emoji} ${pot.name}` : 'Beutel leer',
     },
     canSwipe(dir) {
-      if (dir === 'up' && c.focus < w.special.cost) return `Nicht genug Fokus (${c.focus}/${w.special.cost} ⚡).`;
+      if (dir === 'up' && c.focus < cost) return `Nicht genug Fokus (${c.focus}/${cost} ⚡).`;
       if (dir === 'down' && !pot) return 'Dein Beutel ist leer.';
       return true;
     },
@@ -2252,20 +2902,21 @@ function removeStatus(list, id) {
 }
 
 function comboMult() {
-  return 1 + CONFIG.comboStep * Math.min(state.combat.combo, CONFIG.comboMax);
+  return 1 + CONFIG.comboStep * Math.min(state.combat.combo, comboMaxEff());
 }
 function gainFocus(n) {
   state.combat.focus = clamp(state.combat.focus + n, 0, CONFIG.focusMax);
 }
 
 /** Spielerschlag inkl. Combo, Stärke/Schwäche, Crit und Gegner-Block. */
-function playerStrike(mult, { ignoreBlock = false, forceCrit = false } = {}) {
+function playerStrike(mult, { ignoreBlock = false, forceCrit = false, special = false } = {}) {
   const c = state.combat, en = c.enemy, s = calcStats();
-  let dmg = rndInt(s.min, s.max) * mult * comboMult();
+  let dmg = rndInt(s.min, s.max) * mult * comboMult() * modMul('playerDmgMul');
+  if (special && hasRelic('sternensplitter')) dmg *= 1.25;
   if (hasStatus(c.pStatuses, 'strength')) dmg *= 1.5;
   if (hasStatus(c.pStatuses, 'weak')) dmg *= 0.7;
   const crit = forceCrit || Math.random() < s.crit;
-  if (crit) dmg *= CONFIG.critMult;
+  if (crit) dmg *= hasSyn('raubvogel') ? 2.5 : CONFIG.critMult;
   dmg = Math.max(1, Math.round(dmg));
   let absorbed = 0;
   if (!ignoreBlock && en.block > 0) {
@@ -2279,6 +2930,11 @@ function playerStrike(mult, { ignoreBlock = false, forceCrit = false } = {}) {
   Sound.play(crit ? 'crit' : 'attack');
   floatNum(el.enemyPortrait, `−${dmg}`, crit ? 'crit' : 'dmg');
   log(`Du triffst für <span class="${crit ? 'crit' : 'dmg'}">${dmg}${crit ? ' ⚡KRITISCH' : ''}</span>${absorbed ? ` <span class="info">(${absorbed} geblockt)</span>` : ''}${c.combo > 0 ? ` <span class="info">[Combo ×${comboMult().toFixed(2)}]</span>` : ''}.`);
+  // Treffer-Effekte aus Talismanen, Synergien und Relikten
+  const t = state.player.trinket;
+  if (dmg > 0 && t && t.id === 'blutrubin') healPlayer(Math.max(1, Math.round(dmg * (hasSyn('blutklinge') ? 0.25 : 0.10))), '(Blutrubin)');
+  if (crit && hasRelic('vampirzahn')) healPlayer(4, '(Vampirzahn)');
+  if (crit && hasSyn('sturmschatten')) { gainFocus(1); log('🌩️ Sturmschatten: +1 ⚡'); }
   return { dmg, crit };
 }
 
@@ -2299,31 +2955,31 @@ function doSpecial() {
   Sound.play('special');
   log(`✨ <span class="info">${sp.name}!</span>`);
   switch (sp.type) {
-    case 'mult': playerStrike(sp.mult); break;
+    case 'mult': playerStrike(sp.mult, { special: true }); break;
     case 'poison': {
-      playerStrike(0.6);
+      playerStrike(0.6, { special: true });
       addStatus(en.statuses, 'poison', sp.v, sp.turns);
       log(`☠️ ${en.def.name} ist vergiftet (${sp.v}/Runde).`);
       break;
     }
     case 'shieldbreak': {
       if (en.block > 0) { log(`🔨 Block des Gegners (${en.block}) zerschmettert!`); en.block = 0; }
-      playerStrike(sp.mult, { ignoreBlock: true });
+      playerStrike(sp.mult, { ignoreBlock: true, special: true });
       break;
     }
     case 'lifesteal': {
-      const { dmg } = playerStrike(sp.mult);
+      const { dmg } = playerStrike(sp.mult, { special: true });
       healPlayer(Math.round(dmg * sp.leech), '(Gesegneter Hieb)');
       break;
     }
     case 'pierce': {
-      playerStrike(sp.mult, { ignoreBlock: true });
+      playerStrike(sp.mult, { ignoreBlock: true, special: true });
       healPlayer(sp.heal, '(Arkanblitz)');
       break;
     }
-    case 'crit': playerStrike(sp.mult, { forceCrit: true }); break;
+    case 'crit': playerStrike(sp.mult, { forceCrit: true, special: true }); break;
     case 'burn': {
-      playerStrike(sp.mult);
+      playerStrike(sp.mult, { special: true });
       addStatus(en.statuses, 'burn', sp.v, sp.turns);
       log(`🔥 ${en.def.name} brennt (${sp.v}/Runde).`);
       break;
@@ -2405,6 +3061,7 @@ async function enemyTurn() {
   if (attackLike) {
     let dmg = it.v;
     if (c.affix && c.affix.dmgMul) dmg = Math.round(dmg * c.affix.dmgMul);
+    if (c.dmgMul && c.dmgMul !== 1) dmg = Math.round(dmg * c.dmgMul);
     if (en.charged) { dmg *= 2; en.charged = false; log(`⚡ Der aufgeladene Schlag entlädt sich!`); }
     if (hasStatus(en.statuses, 'weak')) dmg = Math.round(dmg * 0.7);
 
@@ -2435,10 +3092,11 @@ async function enemyTurn() {
 
     if (perfect) {
       const s = calcStats();
-      const counter = Math.max(1, Math.round(((s.min + s.max) / 2) * CONFIG.perfectCounter));
+      const counter = Math.max(1, Math.round(((s.min + s.max) / 2) * (hasSyn('amboss') ? 1 : CONFIG.perfectCounter)));
       en.hp = Math.max(0, en.hp - counter);
       floatNum(el.enemyPortrait, `−${counter}`, 'block');
       log(`✨ <span class="info">Perfekter Block!</span> Konter für <span class="dmg">${counter}</span>.`);
+      if (hasRelic('runenschild')) { gainFocus(1); log('🔰 Runenschild: +1 ⚡'); }
     }
     if (it.t === 'bonestorm' && !c.playerBlocked) {
       // Blocken verhindert die Schwäche; t:3, weil der Status noch in derselben Runde tickt
@@ -2449,8 +3107,8 @@ async function enemyTurn() {
       addStatus(c.pStatuses, 'burn', 5, 3);
       log(`🔥 Der Neon-Atem setzt dich in Brand!`);
     }
-    if (state.player.armor.thorns) {
-      const th = state.player.armor.thorns;
+    const th = (state.player.armor.thorns || 0) + (hasRelic('dornenkrone') ? 3 : 0);
+    if (th) {
       en.hp = Math.max(0, en.hp - th);
       floatNum(el.enemyPortrait, `−${th}`, 'block');
       log(`🌵 Dornen: ${en.def.name} erleidet <span class="dmg">${th}</span>.`);
@@ -2468,8 +3126,9 @@ async function enemyTurn() {
     en.charged = true;
     log(`⚡ ${en.def.name} lädt einen mächtigen Schlag auf!`);
   } else if (it.t === 'poison') {
-    addStatus(c.pStatuses, 'poison', it.v, 3);
-    log(`☠️ ${en.def.name} vergiftet dich (${it.v}/Runde, umgeht Block).`);
+    const pv = Math.round(it.v * (c.dmgMul || 1));
+    addStatus(c.pStatuses, 'poison', pv, 3);
+    log(`☠️ ${en.def.name} vergiftet dich (${pv}/Runde, umgeht Block).`);
     playerHitFx();
   } else if (it.t === 'heal') {
     en.hp = Math.min(en.maxHp, en.hp + it.v);
@@ -2492,15 +3151,17 @@ function tickStatuses() {
     for (const s of list) {
       if (s.id === 'poison' || s.id === 'burn') {
         const ico = STATUS_META[s.id].ico;
+        let v = s.v;
         if (isPlayer) {
-          state.res.hp = clamp(state.res.hp - s.v, 0, 100);
-          floatNum($('res-hp'), `−${s.v}`, 'dmg');
+          state.res.hp = clamp(state.res.hp - v, 0, 100);
+          floatNum($('res-hp'), `−${v}`, 'dmg');
         } else {
-          en.hp = Math.max(0, en.hp - s.v);
-          floatNum(el.enemyPortrait, `−${s.v}`, 'dmg');
+          if (s.id === 'poison' && state.player.trinket && state.player.trinket.id === 'giftphiole') v += 2;
+          en.hp = Math.max(0, en.hp - v);
+          floatNum(el.enemyPortrait, `−${v}`, 'dmg');
         }
         Sound.play('poison');
-        log(`${ico} ${who} ${isPlayer ? 'erleidest' : 'erleidet'} <span class="dmg">${s.v}</span> (${STATUS_META[s.id].name}).`);
+        log(`${ico} ${who} ${isPlayer ? 'erleidest' : 'erleidet'} <span class="dmg">${v}</span> (${STATUS_META[s.id].name}).`);
       }
       if (s.id === 'regen') {
         if (isPlayer) healPlayer(s.v, '(Regeneration)');
@@ -2533,13 +3194,15 @@ async function combatAction(dir) {
     floatNum(el.swipeCard, `🛡️ ${c.playerBlockVal}`, 'block');
     log(`🛡️ Du gehst in Deckung (Block ${c.playerBlockVal}).`);
   } else if (dir === 'right') {
-    playerStrike(1);
-    c.combo++;
+    const { dmg } = playerStrike(1);
+    c.combo += comboGain();
     gainFocus(1);
+    if (dmg > 0 && hasSyn('flammenbund')) { addStatus(en.statuses, 'burn', 3, 2); log(`🔥 Flammenbund: ${en.def.name} fängt Feuer.`); }
+    if (dmg > 0 && hasSyn('seuche')) { addStatus(en.statuses, 'poison', 3, 2); log(`☠️ Seuchenbringer: ${en.def.name} ist vergiftet.`); }
   } else if (dir === 'up') {
-    c.focus -= w.special.cost;
+    c.focus -= specialCost();
     doSpecial();
-    c.combo++;
+    c.combo += comboGain();
   } else if (dir === 'down') {
     usePotion();
     c.combo = 0;
@@ -2553,13 +3216,13 @@ async function combatAction(dir) {
   await wait(CONFIG.enemyDelayMs);
   await enemyTurn();
   renderCombatPanel(); renderResources(); renderLeft();
-  if (state.res.hp <= 0 && !tryLastRites()) { combatDeath(); return; }
+  if (!survives() && !tryLastRites()) { combatDeath(); return; }
   if (en.hp <= 0) { await victory(); return; }
 
   await wait(CONFIG.tickDelayMs);
   tickStatuses();
   renderCombatPanel(); renderResources(); renderLeft();
-  if (state.res.hp <= 0 && !tryLastRites()) { combatDeath(); return; }
+  if (!survives() && !tryLastRites()) { combatDeath(); return; }
   if (en.hp <= 0) { await victory(); return; }
 
   c.round++;
@@ -2580,20 +3243,25 @@ async function victory() {
   state.stats.slain++;
   const [gMin, gMax] = en.def.gold;
   let gold = rndInt(gMin, gMax);
-  if (c.elite) gold = Math.round(gold * 1.6);
+  if (c.elite) gold = Math.round(gold * 1.6 * modMul('eliteGoldMul'));
+  gold = Math.round(gold * modMul('goldMul') * (hasRelic('goldwaage') ? 1.25 : 1));
   p.gold += gold;
   state.stats.goldEarned += gold;
   Sound.play('enemyDie');
   Sound.play(c.boss ? 'victory' : 'coin');
   log(`🏆 <span class="crit">${en.def.name} besiegt!</span> +${gold} 🪙`);
   floatNum(el.enemyPortrait, '💀', 'crit');
-  if (p.trinket && p.trinket.id === 'herzstein') healPlayer(5, '(Herzstein)');
+  if (p.trinket && p.trinket.id === 'herzstein') healPlayer(hasSyn('maertyrer') ? 12 : 5, hasSyn('maertyrer') ? '(Märtyrerherz)' : '(Herzstein)');
+  // Reliktwahl: Boss immer, Elite mit Chance — wird beim nächsten Fortsetzen angeboten
+  if (state.dungeon && (c.boss || (c.elite && Math.random() < CONFIG.eliteRelicChance))) state.relicPending++;
   toast(`🏆 ${en.def.name} besiegt! +${gold} 🪙`);
   onCombatWon(c);
   renderLeft();
   await wait(650);
 
   const items = rollCombatLoot(c);
+  const extraPotion = (hasRelic('alchemistengurt') && (c.elite || c.boss)) || Math.random() < modAdd('potionOnWin');
+  if (extraPotion) items.push({ cat: 'potion', def: pick(POTIONS) });
   const after = c.after;
   state.combat = null;
   if (items.length) startReward(items, after);
@@ -2622,7 +3290,7 @@ function rollCombatLoot(c) {
   } else if (c.elite) {
     items.push(rollGearLoot('elite'));
     if (Math.random() < 0.5) items.push({ cat: 'potion', def: pick(POTIONS) });
-  } else if (Math.random() < CONFIG.dropChanceNormal) {
+  } else if (Math.random() < CONFIG.dropChanceNormal + modAdd('dropAdd')) {
     const roll = pickWeighted({ potion: 45, torch: 30, gear: 25 });
     if (roll === 'potion') items.push({ cat: 'potion', def: pick(POTIONS) });
     else if (roll === 'torch') items.push({ cat: 'torch', n: 3 });
@@ -2632,9 +3300,18 @@ function rollCombatLoot(c) {
 }
 
 function gearDetail(g) {
-  if (g.cat === 'weapon') return `${g.def.min}–${g.def.max} Schaden · Crit ${Math.round(g.def.crit * 100)} % · ✨ ${g.def.special.name}: ${g.def.special.desc}`;
+  if (g.cat === 'weapon') {
+    const tags = g.def.tags ? ` · 🏷️ ${g.def.tags.map(t => TAG_NAMES[t]).join(', ')}` : '';
+    const t = state.player.trinket;
+    const syn = t && SYNERGIES.find(x => x.trinket === t.id && (g.def.tags || []).includes(x.tag));
+    return `${g.def.min}–${g.def.max} Schaden · Crit ${Math.round(g.def.crit * 100)} % · ✨ ${g.def.special.name}: ${g.def.special.desc}${tags}${syn ? ` · 🔗 ${syn.name} mit ${t.name}!` : ''}`;
+  }
   if (g.cat === 'armor') return `+${g.def.block} Block${g.def.thorns ? ` · 🌵 ${g.def.thorns} Dornen` : ''}`;
-  if (g.cat === 'trinket') return g.def.desc;
+  if (g.cat === 'trinket') {
+    const syn = SYNERGIES.find(x => x.trinket === g.def.id);
+    const on = syn && (state.player.weapon.tags || []).includes(syn.tag);
+    return `${g.def.desc}${syn ? ` · 🔗 ${syn.name} mit ${TAG_NAMES[syn.tag]}${on ? ' (passt zu deiner Waffe!)' : ''}` : ''}`;
+  }
   return '';
 }
 function itemValue(item) {
@@ -2656,8 +3333,10 @@ function equipDirect(item) {
   const p = state.player;
   const slotKey = slotKeyFor(item.cat);
   const old = p[slotKey];
+  const synBefore = activeSynergy();
   p[slotKey] = item.def;
   if (old) p.inventory.push({ cat: item.cat, def: old });
+  announceSynergy(synBefore);
   return old;
 }
 
@@ -2669,11 +3348,13 @@ function equipFromInventory(idx) {
   if (!item) return;
   const slotKey = slotKeyFor(item.cat);
   const old = p[slotKey];
+  const synBefore = activeSynergy();
   p[slotKey] = item.def;
   if (old) p.inventory[idx] = { cat: item.cat, def: old };
   else p.inventory.splice(idx, 1);
   Sound.play('click');
   toast(`✅ ${item.def.name} ausgerüstet`);
+  announceSynergy(synBefore);
   renderLeft();
   persist();
 }
@@ -2806,7 +3487,7 @@ const GHOST_WARN = {
 };
 
 /** Startrelikte: eines pro Herrschaft wählbar, Freischaltung über Meilensteine. */
-const RELICS = [
+const START_RELICS = [
   { id: 'siegelring', name: 'Siegelring der Ahnen', emoji: '💍', desc: '+40 🪙 Startgold',
     hint: 'Stirb zum ersten Mal.', check: (m) => m.gen >= 2 },
   { id: 'kraeutergurt', name: 'Kräutergürtel', emoji: '🌿', desc: 'Start mit 2 Heiltränken + Stärketrank',
@@ -2820,7 +3501,7 @@ const RELICS = [
   { id: 'drachenzahn', name: 'Drachenzahn', emoji: '🦷', desc: '+1 Schaden, +5 % Crit',
     hint: 'Erschlage den Chromdrachen.', check: (m) => !!m.cleared.neonhort },
 ];
-const relicById = (id) => RELICS.find(r => r.id === id);
+const startRelicById = (id) => START_RELICS.find(r => r.id === id);
 
 /** Erbstück-Kosten in Ruhm nach Seltenheit. */
 const HEIRLOOM_COST = { common: 0, rare: 10, epic: 25, legendary: 50 };
@@ -2949,7 +3630,7 @@ function epithetFor(r, death, run) {
 /** Prüft Meilensteine, trägt neue Freischaltungen ein und liefert sie zurück. */
 function checkUnlocks() {
   const fresh = [];
-  RELICS.forEach(r => {
+  START_RELICS.forEach(r => {
     const id = `relic:${r.id}`;
     if (!meta.unlocked[id] && r.check(meta)) { meta.unlocked[id] = meta.gen; fresh.push({ emoji: r.emoji, text: `Startrelikt: ${r.name}` }); }
   });
@@ -3055,7 +3736,7 @@ function renderRuler() {
   if (!r) return;
   $('portrait').textContent = r.g === 'f' ? '👸' : '🤴';
   $('portrait-name').textContent = `${rulerTitle(r)} von ${meta.house}`;
-  const relic = state && state.dyn && state.dyn.relic ? relicById(state.dyn.relic) : null;
+  const relic = state && state.dyn && state.dyn.relic ? startRelicById(state.dyn.relic) : null;
   const h = state && state.dyn && state.dyn.heirloom ? findGear(state.dyn.heirloom.cat, state.dyn.heirloom.id) : null;
   $('portrait-dyn').innerHTML = `Generation ${meta.gen} · ⚜️ ${meta.renown} Ruhm`
     + (relic ? `<br><span title="${relic.desc}">${relic.emoji} ${relic.name}</span>` : '')
@@ -3067,7 +3748,7 @@ function renderHeirChoice() {
   const p = state.player;
   const opts = [['weapon', p.weapon], ['armor', p.armor], ['trinket', p.trinket]]
     .filter(([, d]) => d && HEIRLOOM_COST[d.rarity] > 0);
-  const relics = RELICS.filter(r => meta.unlocked[`relic:${r.id}`]);
+  const relics = START_RELICS.filter(r => meta.unlocked[`relic:${r.id}`]);
   if (heirPick.relic === null && meta.lastRelic && relics.some(r => r.id === meta.lastRelic)) heirPick.relic = meta.lastRelic;
 
   const heirHtml = opts.length ? opts.map(([cat, d]) => {
@@ -3107,7 +3788,7 @@ function renderGallery() {
   const deathTiles = Object.entries(DEATHS).map(([k, d]) => meta.deaths[k]
     ? `<div class="gal-tile got" title="${d.r || d.title}"><div class="gal-ico">${d.skull}</div><div class="gal-name">${d.title}</div><div class="gal-sub">${meta.deaths[k]}×</div></div>`
     : `<div class="gal-tile"><div class="gal-ico">❓</div><div class="gal-name">???</div><div class="gal-sub">unbekannt</div></div>`).join('');
-  const relicTiles = RELICS.map(r => meta.unlocked[`relic:${r.id}`]
+  const relicTiles = START_RELICS.map(r => meta.unlocked[`relic:${r.id}`]
     ? `<div class="gal-tile got"><div class="gal-ico">${r.emoji}</div><div class="gal-name">${r.name}</div><div class="gal-sub">${r.desc}</div></div>`
     : `<div class="gal-tile"><div class="gal-ico">🔒</div><div class="gal-name">???</div><div class="gal-sub">${r.hint}</div></div>`).join('');
   const cardTiles = DYNASTY_CARDS.filter(c => c.unlock).map(c => meta.unlocked[c.unlock]
@@ -3193,7 +3874,8 @@ function gameOver(death, endingKey = null) {
     <div class="go-stat"><div class="n">${state.day}</div><div class="l">Tage regiert</div></div>
     <div class="go-stat"><div class="n">${state.stats.dungeons}</div><div class="l">Dungeons bezwungen</div></div>
     <div class="go-stat"><div class="n">${state.stats.slain}</div><div class="l">Gegner besiegt</div></div>
-    <div class="go-stat"><div class="n">${state.stats.goldEarned}</div><div class="l">Gold erbeutet</div></div>`;
+    <div class="go-stat"><div class="n">${state.stats.goldEarned}</div><div class="l">Gold erbeutet</div></div>
+    ${state.stats.abyssDepth ? `<div class="go-stat"><div class="n">${state.stats.abyssDepth}</div><div class="l">Abgrund-Tiefe (Rekord ${abyssBest()})</div></div>` : ''}`;
   el.overlayGameover.hidden = false;
   renderContext();
 }
@@ -3220,8 +3902,8 @@ const SAVE_KEY = 'kk-save';
 const SAVE_VERSION = 3;
 const SAVE_COMPAT = [2, 3];   // v2-Stände laden weiter, Gedächtnis startet dann leer
 
-const afterTag = (fn) => fn === dungeonVictory ? 'victory' : 'continue';
-const afterFromTag = (tag) => tag === 'victory' ? dungeonVictory : dungeonContinue;
+const afterTag = (fn) => fn === dungeonVictory ? 'victory' : fn === abyssBossVictory ? 'abyss' : 'continue';
+const afterFromTag = (tag) => tag === 'victory' ? dungeonVictory : tag === 'abyss' ? abyssBossVictory : dungeonContinue;
 const findGear = (cat, id) => ({ weapon: WEAPONS, armor: ARMORS, trinket: TRINKETS }[cat] || []).find(x => x.id === id);
 
 function itemToSave(it) {
@@ -3248,7 +3930,7 @@ function combatToSave(c) {
   return {
     enemy: { id: en.def.id, hp: en.hp, maxHp: en.maxHp, block: en.block, charged: en.charged,
       statuses: en.statuses, pi: en.pi, phase2: en.phase2, heat: en.heat, healCd: en.healCd, quirkUsed: en.quirkUsed },
-    elite: c.elite, boss: c.boss, affix: c.affix ? c.affix.id : null,
+    elite: c.elite, boss: c.boss, affix: c.affix ? c.affix.id : null, dmgMul: c.dmgMul,
     round: c.round, focus: c.focus, combo: c.combo, pStatuses: c.pStatuses,
     intent: c.intent, log: c.log, after: afterTag(c.after),
   };
@@ -3257,7 +3939,7 @@ function combatFromSave(s) {
   const def = ENEMIES[s.enemy.id] || BOSSES[s.enemy.id];
   const en = { def, hp: s.enemy.hp, maxHp: s.enemy.maxHp, block: s.enemy.block, charged: s.enemy.charged,
     statuses: s.enemy.statuses, pi: s.enemy.pi, phase2: s.enemy.phase2, heat: s.enemy.heat, healCd: s.enemy.healCd, quirkUsed: s.enemy.quirkUsed };
-  return { enemy: en, elite: s.elite, boss: s.boss, affix: s.affix ? AFFIXES.find(a => a.id === s.affix) : null,
+  return { enemy: en, elite: s.elite, boss: s.boss, affix: s.affix ? AFFIXES.find(a => a.id === s.affix) : null, dmgMul: s.dmgMul || 1,
     after: afterFromTag(s.after), round: s.round, focus: s.focus, combo: s.combo,
     pStatuses: s.pStatuses, playerBlocked: false, playerBlockVal: 0, intent: s.intent, log: s.log };
 }
@@ -3271,8 +3953,9 @@ function persist() {
       v: SAVE_VERSION, mode: state.mode, day: state.day, res: state.res,
       player: {
         gold: p.gold, weapon: p.weapon.id, armor: p.armor.id, trinket: p.trinket ? p.trinket.id : null,
-        potions: p.potions.map(x => x ? x.id : null), inventory: p.inventory.map(itemToSave),
+        potions: p.potions.map(x => x ? x.id : null), inventory: p.inventory.map(itemToSave), relics: p.relics,
       },
+      relicPending: state.relicPending,
       cleared: state.cleared, flags: state.flags, pending: state.pending, seen: state.seen,
       quests: state.quests, prep: state.prep,
       cooldown: state.cooldown, memory: state.memory,
@@ -3284,6 +3967,8 @@ function persist() {
         offers: state.dungeon.offers ? state.dungeon.offers.map(offerToSave) : null,
         companion: state.dungeon.companion, blessing: state.dungeon.blessing, spoils: state.dungeon.spoils,
         goldStart: state.dungeon.goldStart, lastRitesUsed: state.dungeon.lastRitesUsed,
+        merchantText: state.dungeon.merchantText, mods: state.dungeon.mods, seenEvents: state.dungeon.seenEvents,
+        phoenixUsed: state.dungeon.phoenixUsed, bossesSlain: state.dungeon.bossesSlain,
       } : null,
       combat: state.combat ? combatToSave(state.combat) : null,
       reward: state.reward ? { queue: state.reward.queue.map(itemToSave), after: afterTag(state.reward.after) } : null,
@@ -3310,10 +3995,12 @@ function loadSave() {
     pl.trinket = P.trinket ? findGear('trinket', P.trinket) : null;
     pl.potions = P.potions.map(id => id ? potionById(id) : null);
     pl.inventory = P.inventory.map(itemFromSave).filter(Boolean);
+    pl.relics = (P.relics || []).filter(relicById);
+    state.relicPending = snap.relicPending || 0;
     state.cleared = snap.cleared; state.flags = snap.flags; state.pending = snap.pending; state.seen = snap.seen;
     state.quests = snap.quests || []; state.prep = snap.prep || null;
     state.cooldown = snap.cooldown || {}; state.memory = snap.memory || {};   // fehlen in v2-Ständen
-    state.lastStoryId = snap.lastStoryId; state.chronicle = snap.chronicle; state.stats = snap.stats;
+    state.lastStoryId = snap.lastStoryId; state.chronicle = snap.chronicle; state.stats = { abyssDepth: 0, ...snap.stats };
     if (snap.dyn) state.dyn = snap.dyn;
     if (snap.dungeon) {
       state.dungeon = {
@@ -3323,6 +4010,8 @@ function loadSave() {
         companion: snap.dungeon.companion || null, blessing: snap.dungeon.blessing || null,
         spoils: snap.dungeon.spoils || 0, goldStart: snap.dungeon.goldStart ?? state.stats.goldEarned,
         lastRitesUsed: !!snap.dungeon.lastRitesUsed,
+        merchantText: snap.dungeon.merchantText, mods: snap.dungeon.mods || [], seenEvents: snap.dungeon.seenEvents || [],
+        phoenixUsed: !!snap.dungeon.phoenixUsed, bossesSlain: snap.dungeon.bossesSlain || 0,
       };
     }
     if (snap.combat) state.combat = combatFromSave(snap.combat);
@@ -3338,7 +4027,10 @@ function loadSave() {
 function rebuildCard(view) {
   const v = view || { kind: 'story' };
   switch (v.kind) {
-    case 'crossroad': dealCard(makeCrossroadCard(v.targetLevel, v.introText, v.left, v.right)); break;
+    case 'crossroad': dealCard(makeCrossroadCard(v.targetLevel, v.introText, v)); break;
+    case 'omen': dealCard(makeOmenCard(v.pair, v.introText)); break;
+    case 'relic': dealCard(makeRelicCard(v.opts, v.then)); break;
+    case 'abyssgate': dealCard(makeAbyssGateCard()); break;
     case 'room': dealCard(makeRoomCard(v.roomType, v)); break;
     case 'merchant': dealCard(makeMerchantCard(v.idx || 0)); break;
     case 'antechamber': dealCard(makeAntechamberCard()); break;
@@ -3426,10 +4118,16 @@ function commitSwipe(card, dir) {
 }
 
 /** Löst einen Swipe per Tastatur aus — mit denselben Regeln wie per Maus. */
+/** Erlaubte Swipe-Richtungen der aktuellen Karte (Kampf: alle vier, Reliktwahl: drei). */
+function allowedDirs(card = state.currentCard) {
+  if (state.mode === 'COMBAT') return ['left', 'right', 'up', 'down'];
+  return (card && card.dirs) || ['left', 'right'];
+}
+const vertAllowed = () => allowedDirs().some(d => d === 'up' || d === 'down');
+
 function keySwipe(dir) {
   if (inputLocked || drag.active || state.mode === 'GAME_OVER' || !state.currentCard) return;
-  const combat = state.mode === 'COMBAT';
-  if ((dir === 'up' || dir === 'down') && !combat) return;
+  if (!allowedDirs().includes(dir)) return;
   const card = state.currentCard;
   if (card.canSwipe) {
     const chk = card.canSwipe(dir);
@@ -3445,8 +4143,7 @@ function keySwipe(dir) {
 function applyDrag() {
   drag.raf = 0;
   if (!drag.active) return;
-  const combat = state.mode === 'COMBAT';
-  const dy = drag.dy * (combat ? 0.9 : 0.3);
+  const dy = drag.dy * (vertAllowed() ? 0.9 : 0.3);
   const rot = clamp(drag.dx * 0.05, -14, 14);
   el.swipeCard.style.transform = `translate(${drag.dx}px, ${dy}px) rotate(${rot}deg)`;
   updateOverlays();
@@ -3454,8 +4151,7 @@ function applyDrag() {
 
 function candidateDir() {
   const w = el.swipeCard.offsetWidth, h = el.swipeCard.offsetHeight;
-  const combat = state.mode === 'COMBAT';
-  if (combat && Math.abs(drag.dy) > Math.abs(drag.dx)) {
+  if (vertAllowed() && Math.abs(drag.dy) > Math.abs(drag.dx)) {
     return { dir: drag.dy < 0 ? 'up' : 'down', ratio: Math.abs(drag.dy) / (h * CONFIG.swipeY) };
   }
   return { dir: drag.dx < 0 ? 'left' : 'right', ratio: Math.abs(drag.dx) / (w * CONFIG.swipeX) };
@@ -3490,8 +4186,7 @@ function finishDrag(e) {
 
   const { dir, ratio } = candidateDir();
   const passed = ratio >= 1;
-  const combat = state.mode === 'COMBAT';
-  const validDir = passed && (combat || dir === 'left' || dir === 'right');
+  const validDir = passed && allowedDirs().includes(dir);
 
   if (!validDir) { springBack(); return; }
 
@@ -3580,6 +4275,11 @@ window.__kk = {
     if (item) { state.player[WEAPONS.includes(item) ? 'weapon' : ARMORS.includes(item) ? 'armor' : 'trinket'] = item; renderLeft(); }
   },
   save: () => persist(),
+  relic: (id) => { if (relicById(id) && !hasRelic(id)) state.player.relics.push(id); renderLeft(); },
+  relicChoice: () => { state.relicPending++; dungeonContinue(); },
+  mod: (id) => { if (state.dungeon) addMod(id); },
+  event: (i) => dealCard(makeRoomCard('event', { eventIdx: i })),
+  room: (type) => dealCard(makeRoomCard(type)),
   reload: () => { initState(); return loadSave(); },
   raw: () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } },
   clearSave, hasSave,

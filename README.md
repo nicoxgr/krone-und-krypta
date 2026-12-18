@@ -54,9 +54,18 @@ Das Inventar hat sechs Plätze, Beute rüstet direkt an und das Alte rutscht nac
 Die **Dynastie** überdauert den Tod: Nach jedem Sturz besteigt ein Erbe den Thron (eigener Name,
 Ordnungszahl, Beiname des Vorgängers). Jeder Tod bringt ⚜️ Ruhm und füllt die Sammlung der neun
 Todesarten. Jede neue Todesart schaltet eine Figur frei, die nur Erben begegnet, Generation 3 und 5
-weitere. Meilensteine schalten Startrelikte frei (eines pro Herrschaft wählbar). Ein getragenes
+weitere. Meilensteine schalten Startrelikte (`START_RELICS`) frei (eines pro Herrschaft wählbar). Ein getragenes
 Ausrüstungsstück kann gegen Ruhm als Erbstück weitergegeben werden. Übersicht über 📜 Ahnengalerie.
 Gespeichert unter `kk-dynasty`, getrennt vom Run-Save.
+
+Jede Expedition beginnt mit einer **Omen-Wahl** (zwei zufällige Run-Modifikatoren, einer wird angenommen).
+Pro Dungeon gibt es neun Ereignisse (Glücksspiele, Abkürzungen, Kämpfe, Relikte), jeder Raumtyp hat
+mehrere Texte, allgemein und je Dungeon. Nach Bossen und oft nach Elite-Siegen gibt es eine
+**Reliktwahl aus drei** (dritte Option per Swipe nach oben); Relikte bleiben bis zum Tod.
+Talismane bilden mit passenden Waffentypen **Synergien** (`SYNERGIES`, Waffen-`tags`).
+Nach dem Chromdrachen öffnet sich der **Endlose Abgrund**: alle fünf Ebenen ein skalierter Boss,
+danach Aufsteigen oder tiefer hinab mit einem weiteren Omen. Der Tiefenrekord liegt in
+`localStorage` unter `kk-abyss-best` und überlebt den Tod.
 
 Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-Zustand liegt in
 `localStorage` unter `kk-sound`, der Spielstand unter `kk-save`.
@@ -68,7 +77,8 @@ Balancing ändert man ausschließlich über `CONFIG` und die Datenkonstanten, ni
 Zum Testen gibt es den Debug-Hook `window.__kk` mit `.state`, `.enterDungeon(id)`, `.next()`,
 `.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)`, `.hp(n)`, `.meta`, `.resetMeta()` und `.gallery()`.
 Für die Story: `.draw(id)`, `.pool()`, `.flag(name, on)`, `.favor(npc, n)` sowie `.deck`, `.endings`
-und `.npcs` zum Prüfen. Für Reich und Dungeon: `.prep(id)` und `.quest(id)`. Schnellpfad zum ersten Boss:
+und `.npcs` zum Prüfen. Für Reich und Dungeon: `.prep(id)` und `.quest(id)`. Für die Dungeon-Varianz:
+`.relic(id)`, `.relicChoice()`, `.mod(id)`, `.event(i)` und `.room(type)`. Schnellpfad zum ersten Boss:
 
 ```js
 __kk.enterDungeon('katakomben'); __kk.state.dungeon.level = 3; __kk.next();
