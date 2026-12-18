@@ -43,6 +43,13 @@ eigenem Boss. Der Kampf nutzt alle vier Swipe-Richtungen für Blocken, Angreifen
 und Trank, dazu Fokus, Combos, Statuseffekte und Bossphasen. Fackeln begrenzen die Raumwechsel.
 Das Inventar hat sechs Plätze, Beute rüstet direkt an und das Alte rutscht nach.
 
+Die **Dynastie** überdauert den Tod: Nach jedem Sturz besteigt ein Erbe den Thron (eigener Name,
+Ordnungszahl, Beiname des Vorgängers). Jeder Tod bringt ⚜️ Ruhm und füllt die Sammlung der neun
+Todesarten. Jede neue Todesart schaltet eine Figur frei, die nur Erben begegnet, Generation 3 und 5
+weitere. Meilensteine schalten Startrelikte frei (eines pro Herrschaft wählbar). Ein getragenes
+Ausrüstungsstück kann gegen Ruhm als Erbstück weitergegeben werden. Übersicht über 📜 Ahnengalerie.
+Gespeichert unter `kk-dynasty`, getrennt vom Run-Save.
+
 Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-Zustand liegt in
 `localStorage` unter `kk-sound`, der Spielstand unter `kk-save`.
 
@@ -51,7 +58,7 @@ Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-
 Balancing ändert man ausschließlich über `CONFIG` und die Datenkonstanten, nicht verstreut im Code.
 
 Zum Testen gibt es den Debug-Hook `window.__kk` mit `.state`, `.enterDungeon(id)`, `.next()`,
-`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)` und `.hp(n)`. Schnellpfad zum ersten Boss:
+`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)`, `.hp(n)`, `.meta`, `.resetMeta()` und `.gallery()`. Schnellpfad zum ersten Boss:
 
 ```js
 __kk.enterDungeon('katakomben'); __kk.state.dungeon.level = 3; __kk.next();

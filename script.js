@@ -585,6 +585,7 @@ function initState() {
     combat: null,
     reward: null,
     stats: { slain: 0, goldEarned: 0, dungeons: 0 },
+    dyn: { relic: null, heirloom: null, amuletUsed: false },   // Dynastie: Startrelikt, Erbstück
     currentCard: null,
     view: null,          // serialisierbarer Deskriptor der aktuell gezeigten Karte (für Speichern)
   };
@@ -666,11 +667,12 @@ function rarityCls(r) { return `rarity-${r}`; }
 function calcStats() {
   const p = state.player;
   const run = state.dungeon ? state.dungeon.run : { dmg: 0, block: 0, crit: 0 };
+  const rm = relicMods();
   return {
-    min: p.weapon.min + run.dmg,
-    max: p.weapon.max + run.dmg,
-    block: CONFIG.baseBlock + p.armor.block + run.block,
-    crit: p.weapon.crit + (p.trinket && p.trinket.crit ? p.trinket.crit : 0) + run.crit,
+    min: p.weapon.min + run.dmg + rm.dmg,
+    max: p.weapon.max + run.dmg + rm.dmg,
+    block: CONFIG.baseBlock + p.armor.block + run.block + rm.block,
+    crit: p.weapon.crit + (p.trinket && p.trinket.crit ? p.trinket.crit : 0) + run.crit + rm.crit,
   };
 }
 
@@ -966,7 +968,7 @@ function makeStoryCard(def) {
     save: { kind: 'story', id: def.id },
     emoji: def.emoji,
     title: def.who,
-    text: def.text,
+    text: typeof def.text === 'function' ? def.text(state) : def.text,
     caption: `Tag ${state.day} deiner Herrschaft`,
     labels: { left: def.left.label, right: def.right.label, up: '', down: '' },
     preview: {
@@ -1007,6 +1009,7 @@ function applyStoryFx(fx) {
     else if (raw <= 0) death = death || DEATHS[`${k}_low`];
     else if (raw >= 100) death = death || DEATHS[`${k}_high`];
   }
+  death = amuletSave(death);
   renderResources();
   renderLeft();
   return death;
@@ -1018,7 +1021,7 @@ function applyStoryFx(fx) {
 function enterDungeon(id) {
   const def = dungeonById(id);
   state.dungeon = {
-    def, level: 0, torches: CONFIG.torchStart, steps: 0,
+    def, level: 0, torches: CONFIG.torchStart + relicMods().torches, steps: 0,
     run: { dmg: 0, block: 0, crit: 0 },
   };
   state.mode = 'DUNGEON';
@@ -1368,6 +1371,7 @@ function dungeonVictory() {
   const name = d.def.name;
   state.cleared[d.def.id] = true;
   state.stats.dungeons++;
+  metaOnDungeonCleared(d.def.id);
   state.chronicle.push({ day: state.day, text: `<b>${BOSSES[d.def.boss].name} bezwungen!</b> ${name} ist befreit.` });
   // Triumph-Bonus, bewusst bei 90 gekappt — ein Sieg soll nie den 100er-Tod auslösen
   for (const k of ['army', 'faith', 'treasury']) {
@@ -1954,6 +1958,402 @@ function makeLootCard(item, introText = null) {
 }
 
 /* ============================================================
+   DYNASTIE & META-FORTSCHRITT
+   Überdauert den Tod: Herrscherfolge, Sammlung der Todesarten,
+   Ruhm, freischaltbare Figuren und Startrelikte, ein Erbstück.
+   Persistent in localStorage unter `kk-dynasty` (getrennt vom Run-Save).
+   ============================================================ */
+const META_KEY = 'kk-dynasty';
+const META_VERSION = 1;
+
+Object.entries(DEATHS).forEach(([k, d]) => { d.key = k; });
+
+const RULER_NAMES = {
+  m: ['Aldwin', 'Bertram', 'Konrad', 'Leopold', 'Ottokar', 'Ruprecht', 'Wenzel', 'Gottfried', 'Heinrich', 'Lothar'],
+  f: ['Adelheid', 'Gisela', 'Hildegard', 'Kunigunde', 'Mathilde', 'Richardis', 'Theodora', 'Irmgard', 'Elisabeth', 'Walburga'],
+};
+const ROMAN = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.', 'VII.', 'VIII.', 'IX.', 'X.', 'XI.', 'XII.'];
+
+/** Beinamen: [männlich, weiblich]. Vergabe nach Priorität in epithetFor(). */
+const EPITHETS = {
+  drache:        ['der Drachentöter', 'die Drachentöterin'],
+  kurz:          ['der Kurze', 'die Kurze'],
+  bestaendig:    ['der Beständige', 'die Beständige'],
+  army_low:      ['der Wehrlose', 'die Wehrlose'],
+  army_high:     ['der Gestürzte', 'die Gestürzte'],
+  faith_low:     ['der Ketzer', 'die Ketzerin'],
+  faith_high:    ['der Fromme', 'die Fromme'],
+  treasury_low:  ['der Arme', 'die Arme'],
+  treasury_high: ['der Goldene', 'die Goldene'],
+  hp_story:      ['der Müde', 'die Müde'],
+  hp_combat:     ['der Kühne', 'die Kühne'],
+  darkness:      ['der Verirrte', 'die Verirrte'],
+};
+
+/** Mahnung eines Ahnengeists, passend zu seiner Todesart. */
+const GHOST_WARN = {
+  army_low: 'Ein Reich ohne Schwerter ist eine offene Tür.',
+  army_high: 'Trau keinem General, der zu laut jubelt.',
+  faith_low: 'Die Götter vergessen nicht. Ihre Priester noch weniger.',
+  faith_high: 'Wer dem Orden alles gibt, dem nimmt er am Ende das Blut.',
+  treasury_low: 'Leere Kassen kaufen keine Treue.',
+  treasury_high: 'Zu viel Gold lockt Messer in die Nacht.',
+  hp_story: 'Schlaf, Kind. Ein toter Herrscher regiert nicht.',
+  hp_combat: 'Lies, was die Bestie vorhat — dann schlag zu.',
+  darkness: 'Zähle deine Fackeln. Die Dunkelheit zählt mit.',
+};
+
+/** Startrelikte: eines pro Herrschaft wählbar, Freischaltung über Meilensteine. */
+const RELICS = [
+  { id: 'siegelring', name: 'Siegelring der Ahnen', emoji: '💍', desc: '+40 🪙 Startgold',
+    hint: 'Stirb zum ersten Mal.', check: (m) => m.gen >= 2 },
+  { id: 'kraeutergurt', name: 'Kräutergürtel', emoji: '🌿', desc: 'Start mit 2 Heiltränken + Stärketrank',
+    hint: 'Falle im Kampf.', check: (m) => !!m.deaths.hp_combat },
+  { id: 'fackelbuendel', name: 'Fackelbündel', emoji: '🔥', desc: '+4 🔥 Fackeln pro Expedition',
+    hint: 'Verirre dich in der Dunkelheit — oder bezwinge einen Dungeon.', check: (m) => !!m.deaths.darkness || Object.keys(m.cleared).length > 0 },
+  { id: 'ahnenschild', name: 'Ahnenschild', emoji: '🛡️', desc: '+2 Block dauerhaft',
+    hint: 'Bezwinge die Katakomben.', check: (m) => !!m.cleared.katakomben },
+  { id: 'kronenamulett', name: 'Kronenamulett', emoji: '📿', desc: 'Verhindert einmal pro Herrschaft den Sturz durch Armee, Orden oder Schatz',
+    hint: 'Sammle 5 verschiedene Todesarten.', check: (m) => Object.keys(m.deaths).length >= 5 },
+  { id: 'drachenzahn', name: 'Drachenzahn', emoji: '🦷', desc: '+1 Schaden, +5 % Crit',
+    hint: 'Erschlage den Chromdrachen.', check: (m) => !!m.cleared.neonhort },
+];
+const relicById = (id) => RELICS.find(r => r.id === id);
+
+/** Erbstück-Kosten in Ruhm nach Seltenheit. */
+const HEIRLOOM_COST = { common: 0, rare: 10, epic: 25, legendary: 50 };
+
+/* ---- Figuren, die nur Erben begegnen: freigeschaltet durch Tod oder Generation ---- */
+/** Name des jüngsten Ahnen, der auf diese Weise starb (ohne Beinamen, damit kein Kasus bricht). */
+const ahn = (deathKey) => {
+  const r = meta.rulers.slice().reverse().find(x => x.death === deathKey);
+  return r ? r.name : 'Euer Ahn';
+};
+const predName = () => meta.lastRuler ? `${meta.lastRuler.name} ${meta.lastRuler.epithet}` : 'dein Ahn';
+const DYNASTY_CARDS = [
+  { id: 'kroenung', emoji: '👑', who: 'Die Krönung', chainOnly: true,
+    text: () => `Die Totenglocken für ${meta.lastRuler ? meta.lastRuler.name : 'deinen Ahn'} sind kaum verklungen${meta.lastRuler ? ` — schon nennt das Volk ${meta.lastRuler.g === 'f' ? 'sie' : 'ihn'} „${meta.lastRuler.epithet}"` : ''}. Nun liegt die Krone vor dir, ${meta.ruler.name} ${meta.ruler.ord} — ${meta.gen}. Generation des Hauses ${meta.house}.${state.dyn.heirloom ? ' Im Schatzraum wartet ein Erbstück deiner Ahnen.' : ''}`,
+    left: { label: 'Stille Trauerfeier', fx: { faith: 5, treasury: 2 } },
+    right: { label: 'Prunkvolle Krönung', fx: { treasury: -6, army: 4, faith: 3 } } },
+
+  { id: 'veteranin', emoji: '🪖', who: 'Veteranin Brunhild', unlock: 'death:army_low',
+    text: () => `„Ich habe gesehen, wie das Reich unter ${ahn('army_low')} überrannt wurde. Gebt mir Bauern und Spieße, und ich mache eine Landwehr daraus."`,
+    left: { label: 'Kein Bauer an die Front', fx: { faith: 4, army: -3 } },
+    right: { label: 'Landwehr aufstellen', fx: { army: 10, faith: -4, treasury: -3 } } },
+  { id: 'leibgarde', emoji: '🗡️', who: 'Leibgardist Oswin', unlock: 'death:army_high',
+    text: () => `„Die Generäle haben schon einmal einen Thron gestürzt — fragt nur ${ahn('army_high')}. Lasst mich die halbe Garnison in ferne Grenzforts versetzen."`,
+    left: { label: 'Die Generäle bleiben', fx: { army: 4 } },
+    right: { label: 'Versetzen', fx: { army: -10, faith: 3 } } },
+  { id: 'beichtvater', emoji: '📖', who: 'Beichtvater Amon', unlock: 'death:faith_low',
+    text: () => `„${ahn('faith_low')} brannte, weil die Götter vergessen wurden. Eine Pilgerfahrt würde zeigen, dass dieses Haus gelernt hat."`,
+    left: { label: 'Die Krone pilgert nicht', fx: { faith: -4, army: 3 } },
+    right: { label: 'Barfuß zur Abtei', fx: { faith: 11, hp: -5 } } },
+  { id: 'gelehrte', emoji: '🎓', who: 'Gelehrte Mirelle', unlock: 'death:faith_high',
+    text: () => `„Der Orden hat ${ahn('faith_high')} auf den Altar gelegt. Stiftet eine Universität — Vernunft ist ein gutes Gegengift."`,
+    left: { label: 'Zu gefährlich', fx: { faith: 3 } },
+    right: { label: 'Universität stiften', fx: { faith: -10, treasury: -4 } } },
+  { id: 'geldverleiher', emoji: '⚖️', who: 'Geldverleiher Ezra', unlock: 'death:treasury_low',
+    text: () => `„Als die Kassen leer waren, hat ${ahn('treasury_low')} niemand Geld geliehen. Ich schon — zu fairen Zinsen. Fast fair."`,
+    left: { label: 'Keine Schulden', fx: { treasury: -3, faith: 3 } },
+    right: { label: 'Kredit aufnehmen', fx: { treasury: 12, faith: -3 }, follow: [['ezra_zins', 4, 7]] } },
+  { id: 'ezra_zins', emoji: '⚖️', who: 'Geldverleiher Ezra', chainOnly: true, once: true,
+    text: '„Die Zinsen, Majestät. Ich sagte ja: fast fair." Ezra lächelt und hält die Hand auf.',
+    left: { label: 'Zahlen', fx: { treasury: -9 } },
+    right: { label: 'Ihn ausweisen', fx: { faith: -6, army: -3 } } },
+  { id: 'maezenin', emoji: '🎨', who: 'Mäzenin Alvine', unlock: 'death:treasury_high',
+    text: () => `„Gold, das herumliegt, vergiftet Herzen — ${ahn('treasury_high')} wusste das zu spät. Gebt es Künstlern, dann vergiftet es höchstens den Geschmack."`,
+    left: { label: 'Der Schatz bleibt', fx: { treasury: 3, faith: -3 } },
+    right: { label: 'Kunst fördern', fx: { treasury: -11, faith: 6 } } },
+  { id: 'leibaerztin', emoji: '🩹', who: 'Leibärztin Seraphine', unlock: 'death:hp_story',
+    text: () => `„${ahn('hp_story')} ist an der Krone zugrunde gegangen, nicht an einem Feind. Ich lasse das nicht noch einmal geschehen. Eine Kräuterkur — jetzt."`,
+    left: { label: 'Keine Zeit', fx: { hp: -3, treasury: 3 } },
+    right: { label: 'Kräuterkur', fx: { hp: 14, treasury: -5 } } },
+  { id: 'waffenmeister', emoji: '🤺', who: 'Waffenmeister Gunnar', unlock: 'death:hp_combat',
+    text: () => `„${ahn('hp_combat')} fiel in der Tiefe. Mutig, ja — aber ohne Deckung. Eine Woche Übung im Burghof, und Ihr kehrt zurück."`,
+    left: { label: 'Später', fx: { army: 2 } },
+    right: { label: 'Üben bis zum Umfallen', fx: { army: 5, hp: 4, treasury: -3 } } },
+  { id: 'laternen', emoji: '🏮', who: 'Laternenträgerin Wenna', unlock: 'death:darkness',
+    text: () => `„${ahn('darkness')} ist im Dunkel unter der Burg verschollen — samt Beutel. Bezahlt meine Leute, und ich hole heraus, was noch dort liegt."`,
+    left: { label: 'Die Toten ruhen lassen', fx: { faith: 4 } },
+    right: { label: 'Bergung bezahlen', fx: { treasury: -6, gold: 35 } } },
+
+  { id: 'ahnengeist', emoji: '👻', who: 'Ein Ahnengeist', unlock: 'gen:3',
+    text: () => meta.lastRuler
+      ? `Nachts steht ${predName()} an deinem Bett, bleich und durchscheinend. „${GHOST_WARN[meta.lastRuler.death] || 'Hüte die Krone.'}"`
+      : 'Nachts steht ein bleicher Schemen an deinem Bett und schweigt.',
+    left: { label: 'Dem Rat lauschen', fx: { faith: 6, hp: -3 } },
+    right: { label: 'Den Spuk vertreiben', fx: { faith: -5, army: 5 } } },
+  { id: 'ahnengruft', emoji: '⚰️', who: 'Hüter der Ahnengruft', unlock: 'gen:5',
+    text: () => `„${meta.rulers.length} Herrscher des Hauses ${meta.house} ruhen schon hier unten, Majestät. Die Gruft ist voll. Eine neue Kammer — oder gleich ein Mausoleum, das die Welt bestaunt?"`,
+    left: { label: 'Schlichte Kammer', fx: { treasury: -4, faith: 4 } },
+    right: { label: 'Prachtmausoleum', fx: { treasury: -12, faith: 9, army: 3 } } },
+];
+DYNASTY_CARDS.forEach(c => {
+  if (c.unlock) c.cond = () => !!meta.unlocked[c.unlock];
+  STORY_DECK.push(c);
+});
+
+/** Beschreibung jeder freischaltbaren Figur für die Ahnengalerie. */
+const CARD_UNLOCK_HINT = (u) => {
+  const [kind, v] = u.split(':');
+  if (kind === 'death') return `Stirb: ${DEATHS[v].title}`;
+  return `Erreiche Generation ${v}`;
+};
+
+/* ---- Persistenz ---- */
+function freshMeta() {
+  return {
+    v: META_VERSION, house: 'Aldenmark', gen: 1, ruler: null, lastRuler: null,
+    renown: 0, renownTotal: 0,
+    deaths: {}, killers: {}, cleared: {}, unlocked: {}, rulers: [],
+    best: { days: 0, dungeons: 0 }, totals: { days: 0, slain: 0, gold: 0, dungeons: 0 },
+    lastRelic: null,
+  };
+}
+let meta = freshMeta();
+/** Auswahl für den nächsten Erben, getroffen im Game-Over-Bildschirm. */
+let heirPick = { heirloom: null, relic: null };
+
+function loadMeta() {
+  try {
+    const raw = localStorage.getItem(META_KEY);
+    if (raw) {
+      const m = JSON.parse(raw);
+      if (m && m.v === META_VERSION) meta = Object.assign(freshMeta(), m);
+    }
+  } catch (e) {}
+  if (!meta.ruler) meta.ruler = makeRuler();
+}
+function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} }
+
+function makeRuler() {
+  const g = Math.random() < 0.5 ? 'm' : 'f';
+  const prev = meta.lastRuler ? meta.lastRuler.base : null;
+  const name = pick(RULER_NAMES[g].filter(n => n !== prev));
+  const ord = ROMAN[Math.min(ROMAN.length - 1, meta.rulers.filter(r => r.base === name).length)];
+  return { name, ord, g };
+}
+const rulerTitle = (r) => `${r.name} ${r.ord}`;
+
+function epithetFor(r, death, run) {
+  let key = death.key;
+  if (run.cleared.neonhort) key = 'drache';
+  else if (run.day < 8) key = 'kurz';
+  else if (run.day >= 60) key = 'bestaendig';
+  const pair = EPITHETS[key] || EPITHETS.kurz;
+  return r.g === 'f' ? pair[1] : pair[0];
+}
+
+/** Prüft Meilensteine, trägt neue Freischaltungen ein und liefert sie zurück. */
+function checkUnlocks() {
+  const fresh = [];
+  RELICS.forEach(r => {
+    const id = `relic:${r.id}`;
+    if (!meta.unlocked[id] && r.check(meta)) { meta.unlocked[id] = meta.gen; fresh.push({ emoji: r.emoji, text: `Startrelikt: ${r.name}` }); }
+  });
+  DYNASTY_CARDS.forEach(c => {
+    if (!c.unlock || meta.unlocked[c.unlock]) return;
+    const [kind, v] = c.unlock.split(':');
+    const ok = kind === 'death' ? !!meta.deaths[v] : meta.gen >= Number(v);
+    if (ok) { meta.unlocked[c.unlock] = meta.gen; fresh.push({ emoji: c.emoji, text: `Neue Figur am Hof: ${c.who}` }); }
+  });
+  return fresh;
+}
+
+/** Dungeon bezwungen: in der Dynastie vermerken, ggf. sofort Freischaltung melden. */
+function metaOnDungeonCleared(id) {
+  meta.cleared[id] = (meta.cleared[id] || 0) + 1;
+  const fresh = checkUnlocks();
+  saveMeta();
+  if (fresh.length) setTimeout(() => toast(`🔓 ${fresh.map(f => f.text).join(' · ')} — für alle künftigen Erben`, 3600), 3300);
+}
+
+/** Tod des Herrschers: Ruhm, Sammlung, Ahnenreihe, Freischaltungen, nächster Erbe. */
+function metaOnDeath(death) {
+  const r = meta.ruler;
+  const isNew = !meta.deaths[death.key];
+  meta.deaths[death.key] = (meta.deaths[death.key] || 0) + 1;
+  if (death.key === 'hp_combat' && state.combat) {
+    const id = state.combat.enemy.def.id;
+    meta.killers[id] = (meta.killers[id] || 0) + 1;
+  }
+  const runDungeons = Object.keys(state.cleared).length;
+  const gained = state.day + runDungeons * 12 + state.stats.slain + (isNew ? 15 : 0);
+  meta.renown += gained;
+  meta.renownTotal += gained;
+  meta.totals.days += state.day;
+  meta.totals.slain += state.stats.slain;
+  meta.totals.gold += state.stats.goldEarned;
+  meta.totals.dungeons += state.stats.dungeons;
+  const isBest = state.day > meta.best.days;
+  meta.best.days = Math.max(meta.best.days, state.day);
+  meta.best.dungeons = Math.max(meta.best.dungeons, runDungeons);
+
+  const epithet = epithetFor(r, death, state);
+  const entry = { name: rulerTitle(r), base: r.name, g: r.g, epithet, days: state.day, death: death.key,
+    deathTitle: death.title, dungeons: runDungeons, gen: meta.gen };
+  meta.rulers.push(entry);
+  meta.lastRuler = entry;
+  meta.gen++;
+  const fresh = checkUnlocks();
+  meta.ruler = makeRuler();
+  saveMeta();
+  return { gained, isNew, isBest, fresh, entry };
+}
+
+/* ---- Wirkung von Relikt und Erbstück im Run ---- */
+function relicActive(id) { return !!(state && state.dyn && state.dyn.relic === id); }
+function relicMods() {
+  return {
+    dmg: relicActive('drachenzahn') ? 1 : 0,
+    crit: relicActive('drachenzahn') ? 0.05 : 0,
+    block: relicActive('ahnenschild') ? 2 : 0,
+    torches: relicActive('fackelbuendel') ? 4 : 0,
+  };
+}
+
+/** Kronenamulett: fängt einen Reichs-Sturz einmal ab (Wert springt zurück Richtung Mitte). */
+function amuletSave(death) {
+  if (!death || !relicActive('kronenamulett') || state.dyn.amuletUsed) return death;
+  const k = ['army', 'faith', 'treasury'].find(x => death === DEATHS[`${x}_low`] || death === DEATHS[`${x}_high`]);
+  if (!k) return death;
+  state.dyn.amuletUsed = true;
+  state.res[k] = state.res[k] <= 0 ? 30 : 70;
+  Sound.play('victory');
+  toast(`📿 Das Kronenamulett zerspringt — ${death.title} abgewendet!`, 3400);
+  state.chronicle.push({ day: state.day, text: '<b>Das Kronenamulett</b> rettete die Krone.' });
+  return null;
+}
+
+/** Wendet die getroffene Erben-Auswahl auf einen frischen Run an. */
+function applyHeirStart() {
+  const p = state.player;
+  const want = heirPick.relic === null ? meta.lastRelic : heirPick.relic;
+  state.dyn.relic = want && meta.unlocked[`relic:${want}`] ? want : null;
+  meta.lastRelic = state.dyn.relic;
+  if (state.dyn.relic === 'siegelring') p.gold += 40;
+  if (state.dyn.relic === 'kraeutergurt') p.potions = [potionById('heiltrank'), potionById('heiltrank'), potionById('staerketrank')];
+  const h = heirPick.heirloom;
+  if (h) {
+    const def = findGear(h.cat, h.id);
+    const cost = def ? HEIRLOOM_COST[def.rarity] || 0 : 0;
+    if (def && meta.renown >= cost) {
+      meta.renown -= cost;
+      p[slotKeyFor(h.cat)] = def;
+      state.dyn.heirloom = { cat: h.cat, id: h.id };
+    }
+  }
+  heirPick = { heirloom: null, relic: null };
+  saveMeta();
+}
+
+/* ---- Darstellung ---- */
+function renderRuler() {
+  const r = meta.ruler;
+  if (!r) return;
+  $('portrait').textContent = r.g === 'f' ? '👸' : '🤴';
+  $('portrait-name').textContent = `${rulerTitle(r)} von ${meta.house}`;
+  const relic = state && state.dyn && state.dyn.relic ? relicById(state.dyn.relic) : null;
+  const h = state && state.dyn && state.dyn.heirloom ? findGear(state.dyn.heirloom.cat, state.dyn.heirloom.id) : null;
+  $('portrait-dyn').innerHTML = `Generation ${meta.gen} · ⚜️ ${meta.renown} Ruhm`
+    + (relic ? `<br><span title="${relic.desc}">${relic.emoji} ${relic.name}</span>` : '')
+    + (h ? `<br><span title="Erbstück der Ahnen">🏺 Erbstück: ${h.name}</span>` : '');
+}
+
+/** Erbe-Auswahl im Game-Over-Bildschirm. */
+function renderHeirChoice() {
+  const p = state.player;
+  const opts = [['weapon', p.weapon], ['armor', p.armor], ['trinket', p.trinket]]
+    .filter(([, d]) => d && HEIRLOOM_COST[d.rarity] > 0);
+  const relics = RELICS.filter(r => meta.unlocked[`relic:${r.id}`]);
+  if (heirPick.relic === null && meta.lastRelic && relics.some(r => r.id === meta.lastRelic)) heirPick.relic = meta.lastRelic;
+
+  const heirHtml = opts.length ? opts.map(([cat, d]) => {
+    const cost = HEIRLOOM_COST[d.rarity];
+    const sel = heirPick.heirloom && heirPick.heirloom.id === d.id;
+    const afford = meta.renown >= cost;
+    return `<button type="button" class="dyn-opt ${sel ? 'sel' : ''}" data-heir="${cat}:${d.id}" ${afford ? '' : 'disabled'}>
+      ${d.emoji} <span class="${rarityCls(d.rarity)}">${d.name}</span> <small>⚜️ ${cost}</small></button>`;
+  }).join('') : '<span class="dyn-none">Nichts Wertvolles am Leib — nur gewöhnliche Ausrüstung.</span>';
+  const relicHtml = relics.length ? relics.map(r =>
+    `<button type="button" class="dyn-opt ${heirPick.relic === r.id ? 'sel' : ''}" data-relic="${r.id}" title="${r.desc}">${r.emoji} ${r.name}</button>`).join('')
+    : '<span class="dyn-none">Noch keine Relikte — Meilensteine schalten sie frei.</span>';
+
+  $('go-heir').innerHTML = `
+    <div class="dyn-heir-title">Thronfolge: <b>${meta.ruler.g === 'f' ? '👸' : '🤴'} ${rulerTitle(meta.ruler)}</b> · ⚜️ ${meta.renown} Ruhm verfügbar</div>
+    <div class="dyn-row"><span class="dyn-lbl">🏺 Erbstück</span>${heirHtml}</div>
+    <div class="dyn-row"><span class="dyn-lbl">✨ Relikt</span>${relicHtml}</div>`;
+  el.restartBtn.textContent = `⚜️ ${rulerTitle(meta.ruler)} besteigt den Thron`;
+}
+
+function renderDeathSummary(res) {
+  const total = Object.keys(DEATHS).length;
+  const have = Object.keys(meta.deaths).length;
+  const r = res.entry;
+  $('go-dynasty').innerHTML = `
+    <div class="dyn-epitaph">${r.g === 'f' ? '👸' : '🤴'} ${r.name} <i>${r.epithet}</i> · ${meta.rulers.length}. Herrschaft des Hauses ${meta.house}</div>
+    <div class="dyn-badges">
+      <span class="dyn-badge gold">⚜️ +${res.gained} Ruhm</span>
+      ${res.isNew ? `<span class="dyn-badge new">💀 Neue Todesart! ${have}/${total}</span>` : `<span class="dyn-badge">💀 Todesarten ${have}/${total}</span>`}
+      ${res.isBest ? '<span class="dyn-badge new">🏆 Längste Herrschaft</span>' : ''}
+    </div>
+    ${res.fresh.length ? `<div class="dyn-unlocks">${res.fresh.map(f => `<div class="dyn-unlock">🔓 ${f.emoji} ${f.text}</div>`).join('')}</div>` : ''}`;
+}
+
+/** Ahnengalerie: Herrscherfolge, Todesarten-Sammlung, Freischaltungen. */
+function renderGallery() {
+  const deathTiles = Object.entries(DEATHS).map(([k, d]) => meta.deaths[k]
+    ? `<div class="gal-tile got" title="${d.r || d.title}"><div class="gal-ico">${d.skull}</div><div class="gal-name">${d.title}</div><div class="gal-sub">${meta.deaths[k]}×</div></div>`
+    : `<div class="gal-tile"><div class="gal-ico">❓</div><div class="gal-name">???</div><div class="gal-sub">unbekannt</div></div>`).join('');
+  const relicTiles = RELICS.map(r => meta.unlocked[`relic:${r.id}`]
+    ? `<div class="gal-tile got"><div class="gal-ico">${r.emoji}</div><div class="gal-name">${r.name}</div><div class="gal-sub">${r.desc}</div></div>`
+    : `<div class="gal-tile"><div class="gal-ico">🔒</div><div class="gal-name">???</div><div class="gal-sub">${r.hint}</div></div>`).join('');
+  const cardTiles = DYNASTY_CARDS.filter(c => c.unlock).map(c => meta.unlocked[c.unlock]
+    ? `<div class="gal-tile got"><div class="gal-ico">${c.emoji}</div><div class="gal-name">${c.who}</div><div class="gal-sub">am Hof</div></div>`
+    : `<div class="gal-tile"><div class="gal-ico">🔒</div><div class="gal-name">???</div><div class="gal-sub">${CARD_UNLOCK_HINT(c.unlock)}</div></div>`).join('');
+  const rulers = meta.rulers.slice().reverse().map(r =>
+    `<div class="gal-ruler"><span>${r.g === 'f' ? '👸' : '🤴'} <b>${r.name}</b> <i>${r.epithet}</i></span><span>${r.days} Tage · ${DEATHS[r.death] ? DEATHS[r.death].skull : '💀'} ${r.deathTitle}</span></div>`).join('')
+    || '<div class="gal-ruler"><span>Noch ruht niemand in der Gruft.</span></div>';
+  const killers = Object.entries(meta.killers).map(([id, n]) => {
+    const d = ENEMIES[id] || BOSSES[id];
+    return d ? `<span class="chip">${d.emoji} ${d.name} ${n}×</span>` : '';
+  }).join('');
+
+  $('gal-body').innerHTML = `
+    <div class="gal-head">Haus ${meta.house} · Generation ${meta.gen} · ⚜️ ${meta.renown} Ruhm <small>(gesamt ${meta.renownTotal})</small>
+      <br><small>Rekord: ${meta.best.days} Tage · ${meta.totals.days} Tage regiert · ${meta.totals.slain} Gegner · ${meta.totals.dungeons} Dungeons</small></div>
+    <h3 class="panel-h">Todesarten ${Object.keys(meta.deaths).length}/${Object.keys(DEATHS).length}</h3>
+    <div class="gal-grid">${deathTiles}</div>
+    ${killers ? `<div class="chip-row gal-killers">Erschlagen von: ${killers}</div>` : ''}
+    <h3 class="panel-h">Startrelikte</h3>
+    <div class="gal-grid">${relicTiles}</div>
+    <h3 class="panel-h">Figuren der Erben</h3>
+    <div class="gal-grid">${cardTiles}</div>
+    <h3 class="panel-h">Ahnenreihe</h3>
+    <div class="gal-rulers">${rulers}</div>`;
+}
+const galleryOpen = () => !$('overlay-gallery').hidden;
+function showGallery() { renderGallery(); $('overlay-gallery').hidden = false; }
+function closeGallery() { $('overlay-gallery').hidden = true; }
+
+function setupDynastyInput() {
+  $('dynasty-btn').addEventListener('click', () => { Sound.play('click'); showGallery(); });
+  $('gal-close').addEventListener('click', () => { Sound.play('click'); closeGallery(); });
+  $('go-heir').addEventListener('click', (e) => {
+    const b = e.target.closest('.dyn-opt');
+    if (!b || b.disabled) return;
+    Sound.play('click');
+    if (b.dataset.heir) {
+      const [cat, id] = b.dataset.heir.split(':');
+      heirPick.heirloom = heirPick.heirloom && heirPick.heirloom.id === id ? null : { cat, id };
+    } else if (b.dataset.relic) {
+      heirPick.relic = heirPick.relic === b.dataset.relic ? '' : b.dataset.relic;
+    }
+    renderHeirChoice();
+  });
+}
+
+/* ============================================================
    GAME OVER & NEUSTART
    ============================================================ */
 function gameOver(death) {
@@ -1961,6 +2361,10 @@ function gameOver(death) {
   inputLocked = true;
   clearSave();               // toter Run soll nicht fortgesetzt werden
   Sound.play('gameover');
+  const dynRes = metaOnDeath(death);
+  renderDeathSummary(dynRes);
+  renderHeirChoice();
+  renderRuler();
   el.goSkull.textContent = death.skull || '💀';
   el.goTitle.textContent = death.title;
   el.goReason.textContent = death.r;
@@ -1975,12 +2379,16 @@ function gameOver(death) {
 
 function restart() {
   initState();
+  applyHeirStart();
   el.overlayGameover.hidden = true;
   el.combatLog.innerHTML = '';
   inputLocked = false;
-  renderContext(); renderLeft();
-  dealCard(makeStoryCard(drawStoryDef('mutter')));
+  renderContext(); renderLeft(); renderRuler();
+  dealCard(makeStoryCard(drawStoryDef(firstCardId())));
 }
+
+/** Erste Karte einer Herrschaft: die alte Königin für den Gründer, sonst die Krönung des Erben. */
+const firstCardId = () => meta.gen > 1 ? 'kroenung' : 'mutter';
 
 /* ============================================================
    SPEICHERN & FORTSETZEN — vollständiger Run-State in localStorage.
@@ -2045,6 +2453,7 @@ function persist() {
       },
       cleared: state.cleared, flags: state.flags, pending: state.pending, seen: state.seen,
       lastStoryId: state.lastStoryId, chronicle: state.chronicle.slice(-40), stats: state.stats, view: state.view,
+      dyn: state.dyn,
       dungeon: state.dungeon ? {
         defId: state.dungeon.def.id, level: state.dungeon.level, torches: state.dungeon.torches,
         steps: state.dungeon.steps, run: state.dungeon.run,
@@ -2077,6 +2486,7 @@ function loadSave() {
     pl.inventory = P.inventory.map(itemFromSave).filter(Boolean);
     state.cleared = snap.cleared; state.flags = snap.flags; state.pending = snap.pending; state.seen = snap.seen;
     state.lastStoryId = snap.lastStoryId; state.chronicle = snap.chronicle; state.stats = snap.stats;
+    if (snap.dyn) state.dyn = snap.dyn;
     if (snap.dungeon) {
       state.dungeon = {
         def: dungeonById(snap.dungeon.defId), level: snap.dungeon.level, torches: snap.dungeon.torches,
@@ -2160,6 +2570,10 @@ function setupInput() {
     if (e.repeat) return;
     if (tutorialOpen()) { // Overlay hat Vorrang: schließen, Rest blockieren
       if (['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); closeTutorial(); }
+      return;
+    }
+    if (galleryOpen()) {
+      if (['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); closeGallery(); }
       return;
     }
     const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
@@ -2286,15 +2700,20 @@ function init() {
   setupInput();
   Sound.load();
   updateSoundBtn();
+  loadMeta();
+  setupDynastyInput();
   initState();
   if (loadSave()) {
+    renderRuler();
     // Laufender Run wird fortgesetzt (ohne Tutorial-Overlay)
     toast('⚜️ Herrschaft fortgesetzt', 2600);
   } else {
+    if (meta.gen > 1) applyHeirStart();   // Erbe nach Reload ohne Auswahl: zuletzt gewähltes Relikt
     renderContext();
     renderLeft();
-    dealCard(makeStoryCard(drawStoryDef('mutter')));
-    showTutorial();   // Ein-Seiten-Erklärung über der ersten Karte
+    renderRuler();
+    dealCard(makeStoryCard(drawStoryDef(firstCardId())));
+    if (meta.gen === 1) showTutorial();   // Ein-Seiten-Erklärung über der ersten Karte
   }
 }
 
@@ -2328,6 +2747,9 @@ window.__kk = {
   reload: () => { initState(); return loadSave(); },
   raw: () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } },
   clearSave, hasSave,
+  get meta() { return meta; },
+  resetMeta: () => { meta = freshMeta(); meta.ruler = makeRuler(); saveMeta(); renderRuler(); },
+  gallery: () => showGallery(),
   sound: (on) => { Sound.setEnabled(on); updateSoundBtn(); },
 };
 

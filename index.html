@@ -62,8 +62,9 @@
     <aside id="left-panel" class="panel">
       <div class="panel-inner">
         <div class="portrait-box">
-          <div class="portrait">🤴</div>
-          <div class="portrait-name">Regent von Aldenmark</div>
+          <div class="portrait" id="portrait">🤴</div>
+          <div class="portrait-name" id="portrait-name">Regent von Aldenmark</div>
+          <div class="portrait-dyn" id="portrait-dyn"></div>
           <div class="gold-row">🪙 <span id="gold-val">0</span> Gold</div>
         </div>
 
@@ -164,6 +165,7 @@
 
     <!-- ============ ECK-BUTTONS ============ -->
     <button id="sound-btn" type="button" title="Ton an/aus" aria-label="Ton umschalten">🔊</button>
+    <button id="dynasty-btn" type="button" title="Ahnengalerie" aria-label="Ahnengalerie öffnen">📜</button>
     <button id="help-btn" type="button" title="Spielprinzip anzeigen" aria-label="Hilfe">❔</button>
 
     <!-- ============ TUTORIAL (One-Pager) ============ -->
@@ -199,6 +201,15 @@
       </div>
     </div>
 
+    <!-- ============ AHNENGALERIE (Dynastie & Meta-Fortschritt) ============ -->
+    <div id="overlay-gallery" hidden>
+      <div class="gal-inner">
+        <h1 class="tut-title">📜 Ahnengalerie</h1>
+        <div id="gal-body"></div>
+        <button id="gal-close" type="button">Zurück zum Thron</button>
+      </div>
+    </div>
+
     <!-- ============ GAME OVER ============ -->
     <div id="overlay-gameover" hidden>
       <div class="go-inner">
@@ -206,6 +217,8 @@
         <h1 class="go-title" id="go-title">Dein Ende</h1>
         <p class="go-reason" id="go-reason"></p>
         <div class="go-stats" id="go-stats"></div>
+        <div class="go-dynasty" id="go-dynasty"></div>
+        <div class="go-heir" id="go-heir"></div>
         <button id="restart-btn" type="button">⚜️ Ein neuer Regent besteigt den Thron</button>
       </div>
     </div>
