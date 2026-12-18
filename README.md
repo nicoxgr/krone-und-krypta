@@ -37,6 +37,14 @@ Zwei Modi wechseln sich ab. Im **Story-Modus** entscheidet man per Links- oder R
 Karten, die auf Heer, Glaube, Schatzkammer und Leben wirken. Karten können Folgekarten auslösen,
 zeitversetzt und über Flags verkettet. Ab Tag 3 erscheinen Portale in die Dungeons.
 
+Entscheidungen haben Folgen: Gesetzte Flags schalten Karten frei, sperren andere oder ändern ihren
+Text (`req`, `textIf`, `alt` im Story-Deck). Wiederkehrende Figuren haben ein **Gedächtnis**
+(`npc` + `mood` je Seite): Ihre Gunst steht im Panel „Hof", und die Karte zeigt, woran sie sich
+erinnern. Manche Wahl ist erst mit genug Gunst oder Vorgeschichte möglich (🔒). Mehrere Stränge
+münden in eines von **neun Enden** (`ENDINGS`), gesammelt in `localStorage` unter `kk-endings`.
+Gezogene Deck-Karten haben eine Abklingzeit (`CONFIG.storyCooldown`), dieselbe Figur kommt
+frühestens nach `CONFIG.npcCooldown` Tagen wieder.
+
 Im **Dungeon-Modus** geht es durch drei Stufen, die aufeinander aufbauen: Katakomben der
 Vergessenen (5 Ebenen), Die Rostgießerei (7 Ebenen) und Der Neon-Hort (9 Ebenen), jeweils mit
 eigenem Boss. Der Kampf nutzt alle vier Swipe-Richtungen für Blocken, Angreifen, Spezialfähigkeit
@@ -51,7 +59,8 @@ Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-
 Balancing ändert man ausschließlich über `CONFIG` und die Datenkonstanten, nicht verstreut im Code.
 
 Zum Testen gibt es den Debug-Hook `window.__kk` mit `.state`, `.enterDungeon(id)`, `.next()`,
-`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)` und `.hp(n)`. Schnellpfad zum ersten Boss:
+`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)` und `.hp(n)`. Für die Story: `.draw(id)`,
+`.pool()`, `.flag(name, on)`, `.favor(npc, n)` sowie `.deck`, `.endings` und `.npcs` zum Prüfen. Schnellpfad zum ersten Boss:
 
 ```js
 __kk.enterDungeon('katakomben'); __kk.state.dungeon.level = 3; __kk.next();

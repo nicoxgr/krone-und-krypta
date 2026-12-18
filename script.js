@@ -29,6 +29,12 @@ const CONFIG = {
   driftLow: 30,            // … bzw. fallen weiter ab
   driftAmount: 1,
 
+  storyCooldown: 10,       // Tage, bevor eine Deck-Karte erneut gezogen werden kann
+  npcCooldown: 3,          // dieselbe Figur frühestens nach so vielen Tagen wieder (außer Folgekarten)
+  minPool: 6,              // darunter lockert sich die Abklingzeit stufenweise
+  reactiveWeight: 2.5,     // Gewichts-Faktor für Karten mit req (reagieren auf Flags/Gunst)
+  favorCap: 6,             // Gunst je Figur liegt in −6 … +6
+
   torchStart: 12,
   darkDmg: 5,
   sneakCost: 2,
@@ -220,51 +226,58 @@ const ROOM_WEIGHTS = { fight: 30, elite: 10, treasure: 14, altar: 9, merchant: 1
    fx-Schlüssel: army, faith, treasury, hp (Ressourcen 0–100) · gold (Beutel)
    ============================================================ */
 const STORY_DECK = [
-  { id: 'mutter', emoji: '👵', who: 'Die alte Königin', text: 'Deine Mutter mustert dich vom Krankenbett aus. „Merke dir eines, Kind: Ein Reich stirbt an seinen Extremen — an zu viel genauso wie an zu wenig."',
-    left: { label: 'Ihre Hand halten', fx: { hp: 4 } }, right: { label: '„Ich werde es beherzigen."', fx: { faith: 4 } } },
-  { id: 'sold', emoji: '💂', who: 'Hauptmann Aldric', text: 'Die Grenztruppen murren, mein Regent. Ein Sold-Bonus würde die Stimmung heben — und mein Ansehen bei den Männern.',
-    left: { label: 'Sie dienen der Krone!', fx: { army: -8, faith: 4 } }, right: { label: 'Zahlt den Bonus', fx: { army: 10, treasury: -10 } } },
-  { id: 'kathedrale', emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', text: 'Der Orden verlangt eine Kathedrale aus Neonglas — ein Leuchtfeuer des Glaubens, sichtbar bis zu den Grenzbergen.',
-    left: { label: 'Zu teuer', fx: { faith: -10, treasury: 5 } }, right: { label: 'Baut sie', fx: { faith: 12, treasury: -12 }, set: ['kathedrale_gebaut'], follow: [['kathedrale2', 3, 5]] } },
-  { id: 'steuern', emoji: '🎩', who: 'Schatzmeister Voss', text: '„Ich könnte die Bücher … kreativ führen. Niemand würde es merken. Fast niemand."',
-    left: { label: 'Bleib ehrlich', fx: { treasury: -6, faith: 6 } }, right: { label: 'Tu, was nötig ist', fx: { treasury: 12, faith: -8 }, set: ['voss_krumm'], follow: [['pruefer', 3, 6]] } },
-  { id: 'fest', emoji: '🤡', who: 'Hofnarr Pip', text: '„Ein Fest, Majestät! Wer tanzt, vergisst den Hunger — und wer lacht, vergisst die Steuern!"',
-    left: { label: 'Keine Narreteien', fx: { faith: -5, treasury: 3 } }, right: { label: 'Lasst tanzen!', fx: { treasury: -8, faith: 8 }, follow: [['pip_theater', 2, 5]] } },
-  { id: 'ernte', emoji: '👩‍🌾', who: 'Bäuerin Marla', text: 'Der Frost hat die halbe Ernte geholt. Ohne Korn aus den königlichen Speichern hungern drei Dörfer.',
-    left: { label: 'Abweisen', fx: { faith: -8, treasury: 4 }, follow: [['landflucht', 3, 6]] }, right: { label: 'Speicher öffnen', fx: { treasury: -8, faith: 8 }, follow: [['erntedank', 4, 8]] } },
-  { id: 'tribut', emoji: '🤵', who: 'Gesandter von Vharan', text: '„Mein Fürst fordert Tribut. Zahlt — oder seine Banner stehen zur Schneeschmelze vor euren Toren."',
-    left: { label: 'Niemals!', fx: { army: -8, faith: 6 }, set: ['vharan_zorn'], follow: [['scharmuetzel', 2, 4]] }, right: { label: 'Zahlen', fx: { treasury: -10, army: 4 }, follow: [['vharan_mehr', 5, 9]] } },
-  { id: 'schmiede', emoji: '🔨', who: 'Waffenschmiedin Kara', text: 'Der Stahl reicht nur für eines: neue Klingen für die Garde — oder Pflugscharen für das Volk.',
-    left: { label: 'Pflugscharen', fx: { faith: 7, army: -6 } }, right: { label: 'Klingen', fx: { army: 9, treasury: -8 } } },
-  { id: 'elixier', emoji: '🧪', who: 'Alchemist Fenn', text: '„Ein Elixier der Vitalität, Majestät. Frisch destilliert. Für Euch nur zwanzig Goldstücke — aus dem privaten Beutel, versteht sich."',
-    left: { label: 'Ablehnen', fx: {} }, right: { label: 'Kaufen (−20 🪙)', fx: { gold: -20, hp: 15 } },
+  { id: 'mutter', npc: 'mutter', emoji: '👵', who: 'Die alte Königin', text: 'Deine Mutter mustert dich vom Krankenbett aus. „Merke dir eines, Kind: Ein Reich stirbt an seinen Extremen — an zu viel genauso wie an zu wenig."',
+    left: { mood: 1, label: 'Ihre Hand halten', fx: { hp: 4 } }, right: { mood: 1, label: '„Ich werde es beherzigen."', fx: { faith: 4 } } },
+  { id: 'sold', npc: 'aldric', emoji: '💂', who: 'Hauptmann Aldric', text: 'Die Grenztruppen murren, mein Regent. Ein Sold-Bonus würde die Stimmung heben — und mein Ansehen bei den Männern.',
+    req: { none: ['aldric_weg', 'aldric_tot'] },
+    textIf: [
+      { req: { all: ['aldric_marschall'] }, text: 'Marschall Aldric, die Narbe vom Rabenpass noch frisch: „Die Männer folgen mir überallhin, Majestät. Aber sie essen trotzdem."' },
+      { req: { favorMin: { aldric: 2 } }, text: '„Wieder der Sold, mein Regent. Die Männer haben nicht vergessen, wie Ihr letztes Mal entschieden habt. Ich auch nicht."' },
+      { req: { favorMax: { aldric: -2 } }, text: 'Aldric spricht, ohne dich anzusehen. „Der Sold. Ich frage nur, weil es meine Pflicht ist. Eure Antwort kenne ich ja."' }],
+    left: { mood: -1, label: 'Sie dienen der Krone!', fx: { army: -8, faith: 4 } }, right: { mood: 1, label: 'Zahlt den Bonus', fx: { army: 10, treasury: -10 } } },
+  { id: 'kathedrale', npc: 'lyra', req: { none: ['kathedrale_gebaut', 'lyra_abgesetzt'] }, emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', text: 'Der Orden verlangt eine Kathedrale aus Neonglas — ein Leuchtfeuer des Glaubens, sichtbar bis zu den Grenzbergen.',
+    left: { mood: -2, label: 'Zu teuer', fx: { faith: -10, treasury: 5 } }, right: { mood: 2, label: 'Baut sie', fx: { faith: 12, treasury: -12 }, set: ['kathedrale_gebaut'], follow: [['kathedrale2', 3, 5]] } },
+  { id: 'steuern', npc: 'voss', emoji: '🎩', who: 'Schatzmeister Voss', text: '„Ich könnte die Bücher … kreativ führen. Niemand würde es merken. Fast niemand."',
+    req: { none: ['voss_weg'] },
+    textIf: [{ req: { all: ['voss_krumm'] }, text: 'Voss schiebt dir ein zweites Buch zu, das, von dem der Prüfer nichts weiß. „Noch ein kleiner Kunstgriff, Majestät? Wir sind doch längst Komplizen."' }],
+    left: { mood: -1, label: 'Bleib ehrlich', fx: { treasury: -6, faith: 6 } }, right: { mood: 1, label: 'Tu, was nötig ist', fx: { treasury: 12, faith: -8 }, set: ['voss_krumm'], follow: [['pruefer', 3, 6]] } },
+  { id: 'fest', npc: 'pip', req: { none: ['pip_weg'] }, emoji: '🤡', who: 'Hofnarr Pip', text: '„Ein Fest, Majestät! Wer tanzt, vergisst den Hunger — und wer lacht, vergisst die Steuern!"',
+    left: { mood: -1, label: 'Keine Narreteien', fx: { faith: -5, treasury: 3 } }, right: { mood: 1, label: 'Lasst tanzen!', fx: { treasury: -8, faith: 8 }, follow: [['pip_theater', 2, 5]] } },
+  { id: 'ernte', npc: 'marla', emoji: '👩‍🌾', who: 'Bäuerin Marla', text: 'Der Frost hat die halbe Ernte geholt. Ohne Korn aus den königlichen Speichern hungern drei Dörfer.',
+    left: { mood: -2, label: 'Abweisen', fx: { faith: -8, treasury: 4 }, follow: [['landflucht', 3, 6]] }, right: { mood: 2, label: 'Speicher öffnen', fx: { treasury: -8, faith: 8 }, follow: [['erntedank', 4, 8]] } },
+  { id: 'tribut', npc: 'vharan', req: { none: ['vharan_zorn', 'vharan_vasall', 'vharan_bund', 'vharan_besiegt', 'vharan_handel'] }, emoji: '🤵', who: 'Gesandter von Vharan', text: '„Mein Fürst fordert Tribut. Zahlt — oder seine Banner stehen zur Schneeschmelze vor euren Toren."',
+    left: { mood: -2, label: 'Niemals!', fx: { army: -8, faith: 6 }, set: ['vharan_zorn'], follow: [['scharmuetzel', 2, 4]] }, right: { mood: 1, label: 'Zahlen', fx: { treasury: -10, army: 4 }, follow: [['vharan_mehr', 5, 9]] } },
+  { id: 'schmiede', npc: 'kara', emoji: '🔨', who: 'Waffenschmiedin Kara', text: 'Der Stahl reicht nur für eines: neue Klingen für die Garde — oder Pflugscharen für das Volk.',
+    left: { label: 'Pflugscharen', fx: { faith: 7, army: -6 } }, right: { mood: 1, label: 'Klingen', fx: { army: 9, treasury: -8 } } },
+  { id: 'elixier', npc: 'fenn', emoji: '🧪', who: 'Alchemist Fenn', text: '„Ein Elixier der Vitalität, Majestät. Frisch destilliert. Für Euch nur zwanzig Goldstücke — aus dem privaten Beutel, versteht sich."',
+    left: { label: 'Ablehnen', fx: {} }, right: { mood: 1, label: 'Kaufen (−20 🪙)', fx: { gold: -20, hp: 15 } },
     canRight: (s) => s.player.gold >= 20 || 'Zu wenig Gold im Beutel.' },
-  { id: 'spionin', emoji: '🕵️‍♀️', who: 'Spionin Nyx', text: '„Der Hauptmann trifft sich nachts mit Fremden, mein Regent. Soll ich … genauer hinsehen?"',
-    left: { label: 'Ich vertraue ihm', fx: { army: 5, faith: -5 } }, right: { label: 'Untersuchen', fx: { army: -7, faith: 6 }, set: ['nyx_ermittelt'], follow: [['spionin2', 2, 4]] } },
-  { id: 'sterne', emoji: '🔮', who: 'Sternendeuterin Ora', text: '„Die Sterne stehen schlecht, Majestät. Ein Schutzritual würde das Unheil abwenden — gegen eine kleine Spende."',
-    left: { label: 'Aberglaube!', fx: { faith: -7, treasury: 3 } }, right: { label: 'Das Ritual zahlen', fx: { treasury: -6, faith: 7 } } },
+  { id: 'spionin', npc: 'nyx', req: { none: ['nyx_ermittelt', 'aldric_weg', 'aldric_loyal', 'aldric_tot'] }, emoji: '🕵️‍♀️', who: 'Spionin Nyx', text: '„Der Hauptmann trifft sich nachts mit Fremden, mein Regent. Soll ich … genauer hinsehen?"',
+    left: { mood: { nyx: -1, aldric: 1 }, label: 'Ich vertraue ihm', fx: { army: 5, faith: -5 } }, right: { mood: 1, label: 'Untersuchen', fx: { army: -7, faith: 6 }, set: ['nyx_ermittelt'], follow: [['spionin2', 2, 4]] } },
+  { id: 'sterne', npc: 'ora', textIf: [{ req: { favorMin: { ora: 2 } }, text: '„Ihr habt mir schon einmal geglaubt, Majestät. Die Sterne stehen wieder schlecht. Ein Ritual, nur ein kleines …"' }], emoji: '🔮', who: 'Sternendeuterin Ora', text: '„Die Sterne stehen schlecht, Majestät. Ein Schutzritual würde das Unheil abwenden — gegen eine kleine Spende."',
+    left: { mood: -1, label: 'Aberglaube!', fx: { faith: -7, treasury: 3 } }, right: { mood: 1, label: 'Das Ritual zahlen', fx: { treasury: -6, faith: 7 } } },
   { id: 'taverne', emoji: '🍻', who: 'Wirt Bromm', text: '„Das ganze Viertel feiert Euren Namenstag, Majestät! Kommt herab — oder besteuert wenigstens das Bier."',
     left: { label: 'Mitfeiern', fx: { hp: 8, treasury: -4 } }, right: { label: 'Biersteuer!', fx: { treasury: 8, faith: -7 } } },
   { id: 'mauer', emoji: '👷', who: 'Baumeister Gorm', text: 'Die Stadtmauer bröckelt an drei Stellen. Noch hält sie — aber „noch" ist kein Wort, das Mauern gerne hören.',
     left: { label: 'Vertagen', fx: { army: -7, treasury: 3 } }, right: { label: 'Sanieren', fx: { treasury: -10, army: 9 } } },
-  { id: 'banditen', emoji: '🗺️', who: 'Kriegsrätin Sella', text: 'Banditen würgen die Handelsstraße ab. Ein Kopfgeld wäre billig — die Garde loszuschicken wäre gründlich.',
+  { id: 'banditen', npc: 'sella', emoji: '🗺️', who: 'Kriegsrätin Sella', text: 'Banditen würgen die Handelsstraße ab. Ein Kopfgeld wäre billig — die Garde loszuschicken wäre gründlich.',
     left: { label: 'Kopfgeld aussetzen', fx: { treasury: -7, army: 5 } }, right: { label: 'Garde schicken', fx: { army: -5, treasury: 7 } } },
   { id: 'moench', emoji: '🧎', who: 'Bettelmönch Ilo', text: '„Eine Münze für die Armen, Majestät. Der Himmel führt Buch — genauer als Euer Schatzmeister."',
     left: { label: 'Fortschicken', fx: { faith: -6, treasury: 3 } }, right: { label: 'Almosen geben', fx: { treasury: -5, faith: 7 } } },
-  { id: 'golems', emoji: '⚙️', who: 'Erfinderin Vex', text: '„Dampfgolems für die Armee! Unermüdlich, furchtlos, gehorsam. Sie brauchen nur … ein beträchtliches Budget."',
-    left: { label: 'Zu riskant', fx: { army: -4, faith: 4 } }, right: { label: 'Bauen lassen', fx: { treasury: -12, army: 12 }, set: ['golems_gebaut'], follow: [['golem_amok', 3, 6]] } },
-  { id: 'seuche', emoji: '🤒', who: 'Stadtmedicus Halm', text: 'Ein Fieber kriecht durch die Gassen. Wir können die Viertel abriegeln — oder teure Heiler aus dem Süden rufen.',
-    left: { label: 'Abriegeln', fx: { faith: -8, treasury: 4 } }, right: { label: 'Heiler rufen', fx: { treasury: -9, faith: 7, hp: 4 } } },
+  { id: 'golems', npc: 'vex', once: true, emoji: '⚙️', who: 'Erfinderin Vex', text: '„Dampfgolems für die Armee! Unermüdlich, furchtlos, gehorsam. Sie brauchen nur … ein beträchtliches Budget."',
+    left: { mood: -1, label: 'Zu riskant', fx: { army: -4, faith: 4 } }, right: { mood: 1, label: 'Bauen lassen', fx: { treasury: -12, army: 12 }, set: ['golems_gebaut'], follow: [['golem_amok', 3, 6]] } },
+  { id: 'seuche', npc: 'halm', emoji: '🤒', who: 'Stadtmedicus Halm', text: 'Ein Fieber kriecht durch die Gassen. Wir können die Viertel abriegeln — oder teure Heiler aus dem Süden rufen.',
+    left: { label: 'Abriegeln', fx: { faith: -8, treasury: 4 } }, right: { mood: 1, label: 'Heiler rufen', fx: { treasury: -9, faith: 7, hp: 4 } } },
   { id: 'turnier', emoji: '🏇', who: 'Herold Jasper', text: 'Die Ritterschaft erwartet das Frühlingsturnier. Absagen spart Gold — und kostet Ehre.',
     left: { label: 'Absagen', fx: { army: -6, treasury: 5 } }, right: { label: 'Ausrichten', fx: { treasury: -9, army: 9 } } },
-  { id: 'eintreiber', emoji: '🧾', who: 'Steuereintreiber Kroll', text: '„Die Dörfer im Osten sind säumig, Majestät. Ein härterer Griff würde die Kassen füllen. Ein deutlich härterer."',
-    left: { label: 'Milde walten lassen', fx: { treasury: -6, faith: 5 } }, right: { label: 'Eintreiben', fx: { treasury: 11, faith: -9 } } },
+  { id: 'eintreiber', npc: 'voss', emoji: '🧾', who: 'Steuereintreiber Kroll', text: '„Die Dörfer im Osten sind säumig, Majestät. Ein härterer Griff würde die Kassen füllen. Ein deutlich härterer."',
+    left: { mood: -1, label: 'Milde walten lassen', fx: { treasury: -6, faith: 5 } }, right: { mood: 1, label: 'Eintreiben', fx: { treasury: 11, faith: -9 } } },
   { id: 'nachtmahr', emoji: '🌙', who: 'Nachtmahr', text: 'Du träumst von Chrom und Feuer: ein Drache, zusammengerollt um einen Berg aus Gold, öffnet ein Auge — und sieht dich.',
     left: { label: 'Ausschlafen', fx: { hp: 6 } }, right: { label: 'Wachen verdoppeln', fx: { army: 6, hp: -6 } } },
   { id: 'reliquie', emoji: '📿', who: 'Reliquienhändler Zed', text: '„Der Fingerknochen des heiligen Ottmar! Garantiert echt. Zu neunzig Prozent. Für die Krone: ein Freundschaftspreis."',
     left: { label: 'Hinauswerfen', fx: { faith: 3 } }, right: { label: 'Für den Orden kaufen', fx: { treasury: -6, faith: 8 } } },
-  { id: 'prediger', emoji: '🗣️', who: 'Wanderprediger Ansgar', text: 'Auf dem Marktplatz predigt ein Fremder: „Die Krone ist hohl! Nur der Orden ist ewig!" Die Menge lauscht.',
-    left: { label: 'Reden lassen', fx: { faith: 6, army: -5 }, set: ['ansgar_frei'], follow: [['sekte', 3, 6]] }, right: { label: 'Verhaften', fx: { army: 6, faith: -8 }, follow: [['maertyrer', 2, 4]] } },
+  { id: 'prediger', npc: 'ansgar', once: true, emoji: '🗣️', who: 'Wanderprediger Ansgar', text: 'Auf dem Marktplatz predigt ein Fremder: „Die Krone ist hohl! Nur der Orden ist ewig!" Die Menge lauscht.',
+    left: { mood: 1, label: 'Reden lassen', fx: { faith: 6, army: -5 }, set: ['ansgar_frei'], follow: [['sekte', 3, 6]] }, right: { mood: -2, label: 'Verhaften', fx: { army: 6, faith: -8 }, follow: [['maertyrer', 2, 4]] } },
   { id: 'triumph', emoji: '🎉', who: 'Das Reich', cond: (s) => s.cleared.neonhort,
     text: 'Drei Abgründe hast du geleert, drei Ungeheuer erschlagen. Auf den Straßen singen sie vom Drachentöter auf dem Thron.',
     left: { label: 'Bescheiden bleiben', fx: { faith: 8 } }, right: { label: 'Den Triumph feiern', fx: { treasury: -5, army: 8, faith: 5 } } },
@@ -272,172 +285,394 @@ const STORY_DECK = [
   /* ---- Folgekarten (chainOnly: erscheinen nur über follow-Einplanung) ---- */
 
   /* Strang: Die Verschwörung um Hauptmann Aldric */
-  { id: 'spionin2', emoji: '🕵️‍♀️', who: 'Spionin Nyx', chainOnly: true, once: true,
+  { id: 'spionin2', npc: 'nyx', emoji: '🕵️‍♀️', who: 'Spionin Nyx', chainOnly: true, once: true,
     text: 'Nyx legt Papiere auf den Thron. „Beweise. Der Hauptmann trifft Agenten aus Vharan — seit Monaten. Was befehlt Ihr?"',
-    left: { label: 'Beweise verbrennen', fx: { army: 6, faith: -6 }, set: ['aldric_geschont'] },
-    right: { label: 'Ihn konfrontieren', fx: {}, follow: [['aldric_konfront', 1, 2]] } },
-  { id: 'aldric_konfront', emoji: '💂', who: 'Hauptmann Aldric', chainOnly: true, once: true,
+    left: { mood: -1, label: 'Beweise verbrennen', fx: { army: 6, faith: -6 }, set: ['aldric_geschont'] },
+    right: { mood: 1, label: 'Ihn konfrontieren', fx: {}, follow: [['aldric_konfront', 1, 2]] } },
+  { id: 'aldric_konfront', npc: 'aldric', emoji: '💂', who: 'Hauptmann Aldric', chainOnly: true, once: true,
     text: '„Ihr wisst es also." Aldric legt sein Schwert vor dir ab. „Ich wollte einen Krieg verhindern, den wir nicht gewinnen können. Richtet über mich."',
-    left: { label: 'Verbannung!', fx: { army: -12, faith: 6 }, set: ['aldric_weg'], follow: [['sella_garde', 2, 4]] },
-    right: { label: 'Beweise deine Treue', fx: { army: 10, treasury: -6 }, set: ['aldric_loyal'], follow: [['aldric_treue', 3, 6]] } },
-  { id: 'aldric_treue', emoji: '💂', who: 'Hauptmann Aldric', chainOnly: true, once: true,
+    left: { mood: -3, label: 'Verbannung!', fx: { army: -12, faith: 6 }, set: ['aldric_weg'], follow: [['sella_garde', 2, 4]] },
+    right: { mood: 2, label: 'Beweise deine Treue', fx: { army: 10, treasury: -6 }, set: ['aldric_loyal'], follow: [['aldric_treue', 3, 6]] } },
+  { id: 'aldric_treue', npc: 'aldric', emoji: '💂', who: 'Hauptmann Aldric', chainOnly: true, once: true,
     text: 'Aldric kniet nieder und übergibt dir das Banner seiner Familie — dreihundert Jahre alt. „Mein Leben gehört der Krone. Diesmal wirklich."',
-    left: { label: 'Das Banner ehren', fx: { army: 9, faith: 4 } },
-    right: { label: 'Es verkaufen', fx: { treasury: 9, army: -5 } } },
-  { id: 'sella_garde', emoji: '🗺️', who: 'Kriegsrätin Sella', chainOnly: true, once: true,
+    left: { mood: 1, label: 'Das Banner ehren', fx: { army: 9, faith: 4 } },
+    right: { mood: -2, label: 'Es verkaufen', fx: { treasury: 9, army: -5 } } },
+  { id: 'sella_garde', npc: 'sella', emoji: '🗺️', who: 'Kriegsrätin Sella', chainOnly: true, once: true,
     text: 'Sella übernimmt die verwaiste Garde. „Die Männer murren wegen Aldric. Ich kann sie mit Härte führen — oder mit Sold."',
     left: { label: 'Mit Härte', fx: { army: 7, faith: -6 } },
-    right: { label: 'Mit Sold', fx: { army: 8, treasury: -9 } } },
+    right: { mood: 1, label: 'Mit Sold', fx: { army: 8, treasury: -9 } } },
 
   /* Strang: Die Neonglas-Kathedrale */
-  { id: 'kathedrale2', emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', chainOnly: true, once: true,
+  { id: 'kathedrale2', npc: 'lyra', emoji: '👩‍🦳', who: 'Hohepriesterin Lyra', chainOnly: true, once: true,
     text: 'Die Neonglas-Kathedrale ist vollendet — sie summt leise im Abendlicht. Lyra fragt: „Wie feiern wir die Einweihung, Majestät?"',
-    left: { label: 'In stiller Andacht', fx: { faith: 6 }, follow: [['neonwunder', 4, 7]] },
-    right: { label: 'Mit großem Pomp', fx: { faith: 10, treasury: -8 }, follow: [['neonwunder', 4, 7]] } },
+    left: { mood: 1, label: 'In stiller Andacht', fx: { faith: 6 }, follow: [['neonwunder', 4, 7]] },
+    right: { mood: 1, label: 'Mit großem Pomp', fx: { faith: 10, treasury: -8 }, follow: [['neonwunder', 4, 7]] } },
   { id: 'neonwunder', emoji: '✨', who: 'Das singende Glas', chainOnly: true, once: true,
     text: 'Bei Sonnenaufgang beginnt das Neonglas zu singen. Pilger strömen zu Tausenden in die Stadt — sie nennen es ein Wunder.',
-    left: { label: 'Pilgerzoll erheben', fx: { treasury: 11, faith: -7 } },
-    right: { label: 'Freier Zugang für alle', fx: { faith: 10, treasury: -5 } } },
+    left: { label: 'Pilgerzoll erheben', fx: { treasury: 11, faith: -7 }, set: ['neonwunder'] },
+    right: { label: 'Freier Zugang für alle', fx: { faith: 10, treasury: -5 }, set: ['neonwunder'] } },
 
   /* Strang: Voss und der Rechnungsprüfer */
-  { id: 'pruefer', emoji: '🧐', who: 'Königlicher Rechnungsprüfer', chainOnly: true, once: true,
+  { id: 'pruefer', npc: 'voss', emoji: '🧐', who: 'Königlicher Rechnungsprüfer', chainOnly: true, once: true,
     text: '„Interessante Bücher, Majestät. Sehr … kreativ. Es wäre bedauerlich, wenn der Hohe Rat davon erführe."',
-    left: { label: 'Voss opfern', fx: { faith: 8, treasury: -7 }, set: ['voss_weg'] },
-    right: { label: 'Ihn bestechen', fx: { treasury: -12 }, follow: [['pruefer2', 4, 8]] } },
+    left: { mood: -4, label: 'Voss opfern', fx: { faith: 8, treasury: -7 }, set: ['voss_weg'], follow: [['voss_rache', 6, 10]] },
+    right: { mood: 1, label: 'Ihn bestechen', fx: { treasury: -12 }, follow: [['pruefer2', 4, 8]] } },
   { id: 'pruefer2', emoji: '🧐', who: 'Königlicher Rechnungsprüfer', chainOnly: true, once: true,
     text: 'Der Prüfer ist zurück, sein Lächeln breiter als zuvor. „Die Preise für mein Schweigen sind gestiegen. Die Zeiten, Ihr versteht."',
     left: { label: 'Zähneknirschend zahlen', fx: { treasury: -14 } },
     right: { label: 'Verhaften lassen', fx: { army: 5, faith: -8 } } },
 
   /* Strang: Pips Theater */
-  { id: 'pip_theater', emoji: '🤡', who: 'Hofnarr Pip', chainOnly: true, once: true,
+  { id: 'pip_theater', npc: 'pip', emoji: '🤡', who: 'Hofnarr Pip', chainOnly: true, once: true,
     text: '„Majestät! Das Fest war grandios — aber flüchtig. Ein Theater! Ein Haus des ewigen Gelächters! Kostet nur ein klitzekleines Vermögen."',
-    left: { label: 'Keine Zeit für Träume', fx: { faith: -5 } },
-    right: { label: 'Bau dein Theater', fx: { treasury: -10, faith: 8 }, follow: [['premiere', 3, 6]] } },
-  { id: 'premiere', emoji: '🎭', who: 'Die Premiere', chainOnly: true, once: true,
+    left: { mood: -2, label: 'Keine Zeit für Träume', fx: { faith: -5 } },
+    right: { mood: 2, label: 'Bau dein Theater', fx: { treasury: -10, faith: 8 }, follow: [['premiere', 3, 6]] } },
+  { id: 'premiere', npc: 'pip', emoji: '🎭', who: 'Die Premiere', chainOnly: true, once: true,
     text: 'Pips erstes Stück verspottet — den Orden. Das Volk johlt vor Lachen, Lyra sitzt versteinert in der ersten Reihe.',
-    left: { label: 'Das Stück verbieten', fx: { faith: 7, treasury: -4 } },
-    right: { label: 'Lauthals mitlachen', fx: { faith: -9, hp: 6 } } },
+    left: { mood: -2, label: 'Das Stück verbieten', fx: { faith: 7, treasury: -4 } },
+    right: { mood: 2, label: 'Lauthals mitlachen', fx: { faith: -9, hp: 6 }, set: ['pip_frech'], follow: [['pip_satire', 5, 9]] } },
 
   /* Strang: Vex und der Amok-Golem */
-  { id: 'golem_amok', emoji: '🦾', who: 'Alarm im Hafenviertel', chainOnly: true, once: true,
+  { id: 'golem_amok', npc: 'vex', emoji: '🦾', who: 'Alarm im Hafenviertel', chainOnly: true, once: true,
     text: 'Ein Dampfgolem läuft Amok! Vex schreit über den Lärm: „Ein Kalibrierungsfehler! Haltet ihn auf — aber zerstört ihn nicht!"',
     left: { label: 'Die Garde opfert sich', fx: { army: -10, faith: 4 }, follow: [['vex_reue', 2, 4]] },
-    right: { label: 'Selbst eingreifen', fx: { hp: -14, army: 8 }, follow: [['vex_reue', 2, 4]] } },
-  { id: 'vex_reue', emoji: '⚙️', who: 'Erfinderin Vex', chainOnly: true, once: true,
+    right: { mood: 1, label: 'Selbst eingreifen', fx: { hp: -14, army: 8 }, follow: [['vex_reue', 2, 4]] } },
+  { id: 'vex_reue', npc: 'vex', emoji: '⚙️', who: 'Erfinderin Vex', chainOnly: true, once: true,
     text: 'Vex steht vor dir, ölverschmiert und kleinlaut. „Ich kann sie sicherer machen. Oder wir schmelzen alles ein. Eure Entscheidung."',
-    left: { label: 'Alles einschmelzen', fx: { army: -8, treasury: 7 } },
-    right: { label: 'Weiterforschen', fx: { army: 10, treasury: -8 } } },
+    left: { mood: -2, label: 'Alles einschmelzen', fx: { army: -8, treasury: 7 } },
+    right: { mood: 2, label: 'Weiterforschen', fx: { army: 10, treasury: -8 }, set: ['vex_forscht'], follow: [['vex_durchbruch', 5, 9]] } },
 
   /* Strang: Der Konflikt mit Vharan */
   { id: 'scharmuetzel', emoji: '🏴', who: 'Bote von der Grenze', chainOnly: true, once: true,
     text: 'Vharans Reiter brennen Grenzdörfer nieder. Die Bauern fliehen in die Städte, die Garde erwartet deine Befehle.',
     left: { label: 'Truppen entsenden', fx: { army: -8, treasury: -6 }, follow: [['vharan_sieg', 4, 7]] },
-    right: { label: 'Diplomaten schicken', fx: { treasury: -10, faith: 4 } } },
+    right: { mood: { vharan: 2 }, label: 'Diplomaten schicken', fx: { treasury: -10, faith: 4 }, follow: [['friedensgipfel', 5, 8]] } },
   { id: 'vharan_sieg', emoji: '🎺', who: 'Bote von der Grenze', chainOnly: true, once: true,
     text: 'Sieg! Deine Garde hat Vharans Reiter über den Fluss getrieben. In den Grenzdörfern rufen sie deinen Namen.',
-    left: { label: 'Die Garde belohnen', fx: { army: 11, treasury: -7 } },
-    right: { label: 'Frieden anbieten', fx: { faith: 8, army: 4 } } },
-  { id: 'vharan_mehr', emoji: '🤵', who: 'Gesandter von Vharan', chainOnly: true, once: true,
+    left: { label: 'Die Garde belohnen', fx: { army: 11, treasury: -7 }, set: ['vharan_geschlagen'], follow: [['feldzug', 4, 7]] },
+    right: { mood: { vharan: 2 }, label: 'Frieden anbieten', fx: { faith: 8, army: 4 }, follow: [['friedensgipfel', 4, 7]] } },
+  { id: 'vharan_mehr', npc: 'vharan', emoji: '🤵', who: 'Gesandter von Vharan', chainOnly: true, once: true,
     text: '„Mein Fürst dankt für den Tribut — und verdoppelt seine Forderung. Gehorsam macht Appetit, Majestät."',
-    left: { label: 'Jetzt reicht es!', fx: { army: 4, faith: 4 }, set: ['vharan_zorn'], follow: [['scharmuetzel', 2, 4]] },
-    right: { label: 'Erneut zahlen', fx: { treasury: -14, army: -4 } } },
+    left: { mood: -2, label: 'Jetzt reicht es!', fx: { army: 4, faith: 4 }, set: ['vharan_zorn'], follow: [['scharmuetzel', 2, 4]] },
+    right: { mood: 1, label: 'Erneut zahlen', fx: { treasury: -14, army: -4 }, set: ['vharan_vasall'], follow: [['vasall', 5, 8]] } },
 
   /* Strang: Ansgars Bewegung */
-  { id: 'sekte', emoji: '🕯️', who: 'Ansgars Anhänger', chainOnly: true, once: true,
+  { id: 'sekte', npc: 'ansgar', emoji: '🕯️', who: 'Ansgars Anhänger', chainOnly: true, once: true,
     text: 'Ansgars Anhänger tragen jetzt Roben und singen vor den Toren. Aus dem Prediger ist eine Bewegung geworden.',
-    left: { label: 'Die Bewegung verbieten', fx: { faith: -9, army: 5 } },
-    right: { label: 'In den Orden eingliedern', fx: { faith: 12, treasury: -5 } } },
-  { id: 'maertyrer', emoji: '⛓️', who: 'Stimmen aus dem Volk', chainOnly: true, once: true,
+    left: { mood: -2, label: 'Die Bewegung verbieten', fx: { faith: -9, army: 5 }, set: ['ansgar_verboten'], follow: [['ansgar_untergrund', 4, 7]] },
+    right: { mood: 2, label: 'In den Orden eingliedern', fx: { faith: 12, treasury: -5 }, set: ['ansgar_orden'], follow: [['ansgar_aufstieg', 4, 7]] } },
+  { id: 'maertyrer', npc: 'ansgar', emoji: '⛓️', who: 'Stimmen aus dem Volk', chainOnly: true, once: true,
     text: 'Im Kerker schweigt Ansgar — und wird dadurch nur lauter. Auf den Märkten nennt man ihn bereits einen Märtyrer.',
-    left: { label: 'Freilassen', fx: { faith: 7, army: -6 } },
-    right: { label: 'Im Kerker lassen', fx: { faith: -9, army: 6 } } },
+    left: { mood: 1, label: 'Freilassen', fx: { faith: 7, army: -6 }, set: ['ansgar_frei'], follow: [['sekte', 4, 7]] },
+    right: { mood: -2, label: 'Im Kerker lassen', fx: { faith: -9, army: 6 }, set: ['ansgar_kerker'], follow: [['kerkerfeuer', 4, 8]] } },
 
   /* Strang: Marlas Dörfer */
-  { id: 'erntedank', emoji: '🍞', who: 'Bäuerin Marla', chainOnly: true, once: true,
+  { id: 'erntedank', npc: 'marla', emoji: '🍞', who: 'Bäuerin Marla', chainOnly: true, once: true,
     text: 'Marla bringt den ersten Laib der neuen Ernte — noch warm. Drei Dörfer haben deinen Namen in die Felder gepflügt.',
-    left: { label: 'Bescheiden danken', fx: { faith: 8 } },
-    right: { label: 'Ein Erntefest stiften', fx: { faith: 10, treasury: -6 } } },
+    left: { mood: 1, label: 'Bescheiden danken', fx: { faith: 8 }, set: ['marla_dank'] },
+    right: { mood: 1, label: 'Ein Erntefest stiften', fx: { faith: 10, treasury: -6 }, set: ['marla_dank'] } },
   { id: 'landflucht', emoji: '🏚️', who: 'Verlassene Dörfer', chainOnly: true, once: true,
     text: 'Die Dörfer, denen du das Korn verweigert hast, stehen leer. Die Felder liegen brach, die Steuern bleiben aus.',
     left: { label: 'Neue Siedler anwerben', fx: { treasury: -9, faith: 4 } },
-    right: { label: 'Land der Krone einverleiben', fx: { treasury: 6, faith: -8 } } },
+    right: { label: 'Land der Krone einverleiben', fx: { treasury: 6, faith: -8 }, set: ['doerfer_leer'] } },
 
   /* Strang: Ilvas Expedition */
-  { id: 'ilva2', emoji: '🗺️', who: 'Kartografin Ilva', chainOnly: true, once: true,
+  { id: 'ilva2', npc: 'ilva', emoji: '🗺️', who: 'Kartografin Ilva', chainOnly: true, once: true,
     text: 'Ilva kehrt zurück — mit Karten, Erzproben und Geschichten von Höhlen, die im Dunkeln singen.',
-    left: { label: 'Das Erz schürfen', fx: { treasury: 12, faith: -5 } },
-    right: { label: 'Die Täler schonen', fx: { faith: 8 } } },
+    left: { label: 'Das Erz schürfen', fx: { treasury: 12, faith: -5 }, set: ['ilva_mine'], follow: [['mine_tief', 5, 8]] },
+    right: { mood: 1, label: 'Die Täler schonen', fx: { faith: 8 }, set: ['ilva_taeler'] } },
 
   /* ---- Eskalationskarten (erscheinen nur bei gefährlichen Werten) ---- */
-  { id: 'edge_armee_hoch', emoji: '⚔️', who: 'Generalin Kessra', w: 3, cond: (s) => s.res.army >= 75,
+  { id: 'edge_armee_hoch', npc: 'kessra', cd: 4, emoji: '⚔️', who: 'Generalin Kessra', w: 3, cond: (s) => s.res.army >= 75,
     text: 'Kessra breitet Karten auf dem Thron aus. „Die Armee ist stark wie nie. Gebt den Befehl, und ich schenke Euch Vharan bis zum Winter."',
-    left: { label: 'Es gibt keinen Krieg', fx: { army: -10, faith: 5 } },
-    right: { label: 'Zieht ins Feld!', fx: { army: 9, treasury: -11 } } },
-  { id: 'edge_armee_tief', emoji: '🏃', who: 'Hauptmann der Nachtwache', w: 3, cond: (s) => s.res.army <= 25,
+    left: { mood: -2, label: 'Es gibt keinen Krieg', fx: { army: -10, faith: 5 } },
+    right: { mood: 1, label: 'Zieht ins Feld!', fx: { army: 9, treasury: -11 } } },
+  { id: 'edge_armee_tief', cd: 4, emoji: '🏃', who: 'Hauptmann der Nachtwache', w: 3, cond: (s) => s.res.army <= 25,
     text: 'Heute Nacht sind wieder zwölf Mann desertiert. Die Kasernen leeren sich — und die Straßen werden unsicher.',
     left: { label: 'Deserteure jagen', fx: { army: 8, faith: -7 } },
     right: { label: 'Laufen lassen', fx: { army: -7, treasury: 4 } } },
-  { id: 'edge_orden_hoch', emoji: '⛪', who: 'Hohepriesterin Lyra', w: 3, cond: (s) => s.res.faith >= 75,
+  { id: 'edge_orden_hoch', npc: 'lyra', req: { none: ['lyra_abgesetzt'] }, cd: 4, emoji: '⛪', who: 'Hohepriesterin Lyra', w: 3, cond: (s) => s.res.faith >= 75,
     text: '„Der Orden trägt dieses Reich, Majestät. Es ist Zeit, dass er auch mitregiert: ein Sitz im Thronrat. Als Zeichen des Vertrauens."',
-    left: { label: 'Der Thron bleibt weltlich', fx: { faith: -10, army: 5 } },
-    right: { label: 'Gewährt', fx: { faith: 9, treasury: -6 } } },
-  { id: 'edge_orden_tief', emoji: '🔥', who: 'Flüsternde Gassen', w: 3, cond: (s) => s.res.faith <= 25,
+    left: { mood: -2, label: 'Der Thron bleibt weltlich', fx: { faith: -10, army: 5 } },
+    right: { mood: 1, label: 'Gewährt', fx: { faith: 9, treasury: -6 } } },
+  { id: 'edge_orden_tief', cd: 4, emoji: '🔥', who: 'Flüsternde Gassen', w: 3, cond: (s) => s.res.faith <= 25,
     text: 'In den Tavernen erzählt man sich, die Krone habe die Götter verhöhnt — und die Götter würden bald zurückschlagen.',
     left: { label: 'Öffentliche Buße', fx: { faith: 9, treasury: -7 } },
     right: { label: 'Gerüchte verbieten', fx: { faith: -6, army: 5 } } },
-  { id: 'edge_schatz_hoch', emoji: '🗝️', who: 'Gilde der Schattenhand', w: 3, cond: (s) => s.res.treasury >= 75,
+  { id: 'edge_schatz_hoch', cd: 4, emoji: '🗝️', who: 'Gilde der Schattenhand', w: 3, cond: (s) => s.res.treasury >= 75,
     text: 'Ein Brief ohne Absender: „Eure Schatzkammer ist beeindruckend. Wir hätten sie gerne. Man kann sich einigen — oder auch nicht."',
     left: { label: 'Wachen verdoppeln', fx: { treasury: -8, army: 6 } },
     right: { label: 'Ignorieren', fx: { treasury: -12, hp: -4 } } },
-  { id: 'edge_schatz_tief', emoji: '🪙', who: 'Söldnerführer Dregg', w: 3, cond: (s) => s.res.treasury <= 25,
+  { id: 'edge_schatz_tief', cd: 4, emoji: '🪙', who: 'Söldnerführer Dregg', w: 3, cond: (s) => s.res.treasury <= 25,
     text: '„Sold, Majestät. Meine Klingen kämpfen für Gold, nicht für Ehre. Heute noch — oder wir suchen uns einen zahlungskräftigeren Thron."',
     left: { label: 'Vertrösten', fx: { army: -9, faith: -4 } },
     right: { label: 'Kronjuwelen verpfänden', fx: { treasury: 10, faith: -7 } } },
-  { id: 'edge_hp_tief', emoji: '🩺', who: 'Stadtmedicus Halm', w: 3, cond: (s) => s.res.hp <= 30,
+  { id: 'edge_hp_tief', npc: 'halm', cd: 4, emoji: '🩺', who: 'Stadtmedicus Halm', w: 3, cond: (s) => s.res.hp <= 30,
     text: 'Halm misst deinen Puls und runzelt die Stirn. „Majestät, Euer Körper ist ein belagertes Schloss. Ruhe — oder Ihr regiert bald vom Grab aus."',
-    left: { label: 'Durchregieren', fx: { hp: -6, army: 4 } },
-    right: { label: 'Eine Woche Kur', fx: { hp: 15, treasury: -8, army: -4 } } },
+    left: { mood: -1, label: 'Durchregieren', fx: { hp: -6, army: 4 } },
+    right: { mood: 1, label: 'Eine Woche Kur', fx: { hp: 15, treasury: -8, army: -4 } } },
 
   /* ---- Weitere Charaktere & Alltag am Hof ---- */
-  { id: 'kessra', emoji: '⚔️', who: 'Generalin Kessra', text: '„Die Truppen rosten ein, Majestät. Ein großes Manöver würde sie schärfen — und den Nachbarn zeigen, dass wir wach sind."',
-    left: { label: 'Zu teuer', fx: { army: -6, treasury: 4 } }, right: { label: 'Abhalten lassen', fx: { army: 8, treasury: -7 } } },
-  { id: 'ilva', emoji: '🗺️', who: 'Kartografin Ilva', text: '„Hinter den Grenzbergen liegen unkartierte Täler. Finanziert meine Expedition — was ich finde, gehört der Krone."',
-    left: { label: 'Träumerei', fx: { faith: -4, treasury: 3 } }, right: { label: 'Finanzieren', fx: { treasury: -9, faith: 6 }, follow: [['ilva2', 5, 9]] } },
+  { id: 'kessra', npc: 'kessra', emoji: '⚔️', who: 'Generalin Kessra', text: '„Die Truppen rosten ein, Majestät. Ein großes Manöver würde sie schärfen — und den Nachbarn zeigen, dass wir wach sind."',
+    textIf: [{ req: { all: ['vharan_bund'] }, text: '„Frieden mit Vharan, schön und gut. Aber eine Armee ohne Feind verlernt das Kämpfen. Ein Manöver, Majestät, nur zur Übung."' }],
+    left: { mood: -1, label: 'Zu teuer', fx: { army: -6, treasury: 4 } }, right: { mood: 1, label: 'Abhalten lassen', fx: { army: 8, treasury: -7 } } },
+  { id: 'ilva', npc: 'ilva', once: true, emoji: '🗺️', who: 'Kartografin Ilva', text: '„Hinter den Grenzbergen liegen unkartierte Täler. Finanziert meine Expedition — was ich finde, gehört der Krone."',
+    left: { mood: -1, label: 'Träumerei', fx: { faith: -4, treasury: 3 } }, right: { mood: 1, label: 'Finanzieren', fx: { treasury: -9, faith: 6 }, follow: [['ilva2', 5, 9]] } },
   { id: 'brauer', emoji: '🍺', who: 'Braumeister Humbold', text: '„Gebt mir das Bier-Monopol der Hauptstadt, und die Krone trinkt mit — fünf Prozent an jedem Fass."',
     left: { label: 'Freier Markt', fx: { faith: 5, treasury: -4 } }, right: { label: 'Monopol gewähren', fx: { treasury: 9, faith: -6 } } },
   { id: 'nachtwache', emoji: '🌃', who: 'Die Nachtwache', text: 'Die Wachen schwören, auf der Stadtmauer gehe nachts ein Schemen um — er trage eine Krone und weine.',
     left: { label: 'Unsinn — Doppelschichten!', fx: { army: 5, faith: -5 } }, right: { label: 'Einen Priester schicken', fx: { faith: 6, treasury: -4 } } },
-  { id: 'astronom', emoji: '🔭', who: 'Astronom Fedik', text: '„Die Sternendeuterin ist eine Scharlatanin! Gebt mir ihr Observatorium, und ich gebe Euch echte Wissenschaft."',
-    left: { label: 'Ora vertrauen', fx: { faith: 6, treasury: -3 } }, right: { label: 'Fedik übernimmt', fx: { faith: -7, treasury: 6 } } },
+  { id: 'astronom', npc: 'ora', emoji: '🔭', who: 'Astronom Fedik', text: '„Die Sternendeuterin ist eine Scharlatanin! Gebt mir ihr Observatorium, und ich gebe Euch echte Wissenschaft."',
+    left: { mood: 1, label: 'Ora vertrauen', fx: { faith: 6, treasury: -3 } }, right: { mood: -2, label: 'Fedik übernimmt', fx: { faith: -7, treasury: 6 } } },
   { id: 'waise', emoji: '🧒', who: 'Ein Kind am Tor', text: 'Ein Waisenkind hat sich an allen Wachen vorbei bis vor den Thron geschlichen. Es will nur eines: einmal die Krone berühren.',
     left: { label: 'Wache!', fx: { faith: -6, army: 3 } }, right: { label: 'Es gewähren', fx: { faith: 7, hp: 4 } } },
   { id: 'arena', emoji: '🏟️', who: 'Gladiatorenmeister Rukk', text: '„Eine Arena, Majestät! Brot und Spiele! Das Volk vergisst jede Steuer, wenn Blut auf Sand tropft."',
     left: { label: 'Barbarei!', fx: { faith: 6, army: -4 } }, right: { label: 'Bauen lassen', fx: { army: 7, faith: -8, treasury: -5 } } },
   { id: 'fischersfrau', emoji: '🎣', who: 'Fischersfrau Edda', text: '„Im Nebel vorm Kap — ein Schatten, groß wie drei Schiffe. Die Fischer weigern sich auszulaufen, und die Stadt braucht Fisch."',
     left: { label: 'Fanggründe verlegen', fx: { treasury: -6, faith: 4 } }, right: { label: 'Die Garde aufs Meer!', fx: { army: -7, treasury: 7 } } },
-  { id: 'mutter2', emoji: '👵', who: 'Die alte Königin', cond: (s) => s.day >= 10,
+  { id: 'mutter2', npc: 'mutter', req: { none: ['mutter_tot'] }, emoji: '👵', who: 'Die alte Königin', cond: (s) => s.day >= 10,
     text: 'Deine Mutter betrachtet dein müdes Gesicht. „Du regierst wie dein Vater — zu viel Kopf, zu wenig Schlaf. Das Reich braucht dich lebendig."',
-    left: { label: 'Die Arbeit wartet', fx: { hp: -4, treasury: 4 } }, right: { label: 'Einen Tag ruhen', fx: { hp: 8, army: -3 } } },
+    left: { mood: -1, label: 'Die Arbeit wartet', fx: { hp: -4, treasury: 4 } }, right: { mood: 1, label: 'Einen Tag ruhen', fx: { hp: 8, army: -3 } } },
   { id: 'diebin', emoji: '🦝', who: 'Gefasste Diebin', text: 'Die Wachen bringen eine Diebin vor den Thron — sie stahl Brot für ihre Geschwister. Das Gesetz verlangt die Hand, das Volk schaut zu.',
     left: { label: 'Das Gesetz ist das Gesetz', fx: { army: 5, faith: -8 } }, right: { label: 'Begnadigen', fx: { faith: 8, army: -5 } } },
   { id: 'giftprobe', emoji: '🍷', who: 'Mundschenk Talin', text: 'Talin zögert beim Vorkosten des Weins — eine Sekunde zu lang. Dann trinkt er. Nichts passiert. Diesmal.',
     left: { label: 'Alle Küchen durchsuchen', fx: { army: 4, treasury: -6 } }, right: { label: 'Talin belohnen', fx: { treasury: -4, faith: 5, hp: 3 } } },
 
+  /* ============================================================
+     FOLGEN — Karten, die auf Flags und Gunst reagieren.
+     Lange Stränge enden in einem der ENDINGS (optional: eine Seite beendet,
+     die andere regiert weiter).
+     ============================================================ */
+
+  /* Strang: Aldric — Treue, Verrat oder Heldentod */
+  { id: 'aldric_dank', npc: 'aldric', emoji: '💂', who: 'Hauptmann Aldric', once: true, req: { all: ['aldric_geschont'], minDay: 8 },
+    text: 'Aldric tritt allein vor den Thron. „Nyx hat geplaudert. Ich weiß, dass Ihr die Beweise verbrannt habt. Warum?"',
+    left: { mood: 1, label: '„Ich weiß von nichts."', fx: { army: 4 } },
+    right: { mood: 3, label: '„Ich brauche dich."', fx: { army: 8, faith: -3 }, set: ['aldric_loyal'] } },
+  { id: 'aldric_pass', npc: 'aldric', emoji: '🏔️', who: 'Hauptmann Aldric', once: true, req: { all: ['aldric_loyal', 'vharan_zorn'] },
+    text: '„Vharans Vorhut zieht zum Rabenpass. Gebt mir hundert Mann, und ich halte ihn — oder sterbe bei dem Versuch."',
+    textIf: [{ req: { favorMin: { aldric: 4 } }, text: '„Ihr habt mir zweimal vertraut, als niemand es tat. Lasst mich den Rabenpass halten. Für Euch."' }],
+    left: { mood: -1, label: 'Ich brauche dich hier', fx: { army: -4, faith: 3 } },
+    right: { mood: 1, label: 'Halte den Pass', fx: { army: -6 }, set: ['aldric_am_pass'], follow: [['aldric_held', 3, 5]] } },
+  { id: 'aldric_held', npc: 'aldric', emoji: '🎖️', who: 'Hauptmann Aldric', chainOnly: true, once: true,
+    alt: [{ req: { res: { army: [0, 44] } }, id: 'aldric_fall' }],
+    text: 'Aldric kehrt zurück: verwundet, verdreckt, Vharans zerfetztes Banner über der Schulter. Der Pass hat gehalten.',
+    left: { mood: 2, label: 'Zum Marschall ernennen', fx: { army: 10, treasury: -5 }, set: ['aldric_marschall'] },
+    right: { mood: 1, label: 'Ein Fest für die Helden', fx: { faith: 8, treasury: -8 } } },
+  { id: 'aldric_fall', npc: 'aldric', emoji: '🛡️', who: 'Bote vom Rabenpass', chainOnly: true, once: true,
+    text: 'Vom Rabenpass kommt nur Aldrics Schild zurück, gespalten. Zu wenige Männer, zu viele Feinde. Er hat nicht gezögert.',
+    left: { label: 'Staatstrauer', fx: { faith: 8, treasury: -6 }, set: ['aldric_tot'] },
+    right: { label: 'Rache an Vharan!', fx: { army: 6, faith: -4 }, set: ['aldric_tot'], follow: [['feldzug', 2, 4]] } },
+  { id: 'aldric_verrat', npc: 'aldric', emoji: '🐺', who: 'Vharans Vorhut', once: true, w: 2, req: { all: ['aldric_weg', 'vharan_zorn'] },
+    alt: [{ req: { res: { army: [0, 30] } }, id: 'aldric_tor' }],
+    text: 'An der Spitze von Vharans Vorhut reitet ein bekanntes Gesicht. Aldric. Er kennt jede Lücke in deinen Mauern — du hast ihn verbannt, er hat sich gemerkt, wohin.',
+    left: { mood: -1, label: 'Die Lücken schließen', fx: { army: -9, treasury: -6 } },
+    right: { mood: 2, label: 'Ihn zurückholen', fx: { treasury: -12, faith: -4 }, unset: ['aldric_weg'], set: ['aldric_loyal'] } },
+  { id: 'aldric_tor', npc: 'aldric', emoji: '🚪', who: 'Das Nordtor', chainOnly: true, once: true,
+    text: 'Das Nordtor steht offen. Niemand hat es aufgebrochen, jemand kannte den Schlüssel. Aldric reitet in den Burghof, deine Garde ist zu dünn, um ihn aufzuhalten.',
+    left: { label: 'Den Thron verteidigen', fx: {}, end: 'verrat' },
+    right: { mood: 1, label: 'Freies Geleit erkaufen', fx: { treasury: -22, faith: -6 } } },
+
+  /* Strang: Vharan — Eroberung, Friedensbund oder Marionette */
+  { id: 'feldzug', npc: 'kessra', emoji: '⚔️', who: 'Generalin Kessra', chainOnly: true, once: true,
+    text: '„Vharan blutet, Majestät. Ein Feldzug jetzt, und ihr Fürst kniet vor dem ersten Schnee."',
+    textIf: [{ req: { all: ['aldric_tot'] }, text: '„Aldric liegt am Rabenpass. Gebt den Befehl, und Vharan zahlt für jeden Mann, den wir dort verloren haben."' }],
+    left: { mood: -1, label: 'Genug Blut', fx: { faith: 6, army: -5 } },
+    right: { mood: 2, label: 'Marsch auf Vharan', fx: { army: -8, treasury: -10 }, set: ['feldzug'], follow: [['vharan_hauptstadt', 4, 6]] } },
+  { id: 'vharan_hauptstadt', npc: 'kessra', emoji: '🏰', who: 'Vor den Mauern Vharans', chainOnly: true, once: true,
+    alt: [{ req: { res: { army: [0, 39] } }, id: 'feldzug_fall' }],
+    text: 'Vharans Hauptstadt brennt. Ihr Fürst schickt einen Unterhändler mit weißer Fahne und seiner Krone auf einem Samtkissen.',
+    textIf: [{ req: { all: ['aldric_marschall'] }, text: 'Marschall Aldric reicht dir die Krone Vharans, noch warm vom Kopf ihres Fürsten. „Für Euch, Majestät. Wie versprochen."' }],
+    left: { label: 'Gnade gewähren', fx: { faith: 9, army: 4, treasury: 10 }, set: ['vharan_besiegt'], unset: ['vharan_zorn'] },
+    right: { label: 'Die Krone Vharans nehmen', req: { res: { army: [55, 100] } }, lock: '🛡️ Für eine Besatzung braucht es mindestens 55 % Armee.', fx: {}, end: 'eroberer' } },
+  { id: 'feldzug_fall', npc: 'kessra', emoji: '🌧️', who: 'Generalin Kessra', chainOnly: true, once: true,
+    text: 'Der Feldzug versinkt im Herbstschlamm. Zu wenig Männer, zu lange Wege. Kessra schreibt: „Rückzug — oder alles auf eine Karte."',
+    left: { mood: -1, label: 'Rückzug', fx: { army: -10, faith: -4 } },
+    right: { mood: 1, label: 'Alles auf eine Karte', fx: { army: -16, hp: -8, treasury: 8 } } },
+  { id: 'friedensgipfel', npc: 'vharan', emoji: '🕊️', who: 'Gesandter von Vharan', chainOnly: true, once: true,
+    text: 'Vharans Fürst lädt zum Gipfel am Grenzfluss. Er bringt seine Tochter mit: als Pfand, sagt er, oder als Braut.',
+    left: { mood: 1, label: 'Ein Handelsvertrag genügt', fx: { treasury: 10, army: -4 }, set: ['vharan_handel'] },
+    right: { mood: 3, label: 'Ein Bund durch Heirat', req: { favorMin: { vharan: 1 } }, lock: '🤵 Vharans Fürst traut dir dafür nicht genug.', fx: { faith: 6, army: 4 }, set: ['vharan_bund'], unset: ['vharan_zorn'], follow: [['hochzeit', 4, 7]] } },
+  { id: 'hochzeit', npc: 'vharan', emoji: '💍', who: 'Die Hochzeit', chainOnly: true, once: true,
+    text: 'Zwei Banner wehen über der Burg. Auf den Straßen tanzen Soldaten, die sich vor einem Jahr noch erschlagen hätten.',
+    textIf: [{ req: { all: ['kathedrale_gebaut'] }, text: 'Im singenden Licht der Neonglas-Kathedrale gibt Lyra euch den Segen. Zwei Völker, die sich gestern noch erschlagen hätten, weinen gemeinsam.' }],
+    left: { label: 'Das Reich in Frieden übergeben', fx: {}, end: 'friedenskoenig' },
+    right: { label: 'Weiterregieren', fx: { faith: 10, treasury: -10, army: 5 } } },
+  { id: 'vasall', npc: 'vharan', emoji: '🎩', who: 'Statthalter aus Vharan', chainOnly: true, once: true,
+    text: 'Ein Statthalter aus Vharan bezieht Gemächer in deiner Burg, „zur Beratung", wie er sagt. Er setzt sich ungefragt in den Thronrat.',
+    left: { mood: -3, label: 'Hinauswerfen!', fx: { army: -6, faith: 6 }, set: ['vharan_zorn'], unset: ['vharan_vasall'], follow: [['scharmuetzel', 2, 3]] },
+    right: { mood: 1, label: 'Gewähren lassen', fx: { treasury: 6, army: -8 }, follow: [['vasall2', 5, 8]] } },
+  { id: 'vasall2', npc: 'vharan', emoji: '📜', who: 'Statthalter aus Vharan', chainOnly: true, once: true,
+    text: 'Der Statthalter legt dir Gesetze zur Unterschrift vor, in Vharans Sprache geschrieben. „Reine Formsache, Majestät. Unterschreibt einfach hier."',
+    left: { mood: -4, label: 'Ein letztes Aufbäumen', fx: { army: -14, faith: 9 }, set: ['vharan_zorn'], unset: ['vharan_vasall'], follow: [['scharmuetzel', 1, 2]] },
+    right: { label: 'Unterschreiben', fx: {}, end: 'marionette' } },
+
+  /* Strang: Ansgar — vom Straßenprediger zum Gottkönig */
+  { id: 'ansgar_aufstieg', npc: 'ansgar', emoji: '🕯️', who: 'Wanderprediger Ansgar', chainOnly: true, once: true,
+    text: 'Im Orden steigt Ansgar schneller auf als jeder vor ihm. Nun verlangt er Lyras Platz als Hohepriester.',
+    textIf: [{ req: { all: ['kathedrale_gebaut'] }, text: 'Ansgar predigt längst von der Kanzel deiner Neonglas-Kathedrale. Nun verlangt er auch Lyras Amt als Hohepriester.' }],
+    left: { mood: { ansgar: -2, lyra: 2 }, label: 'Lyra stützen', fx: { faith: -6, army: 3 } },
+    right: { mood: { ansgar: 2, lyra: -3 }, label: 'Ansgar erheben', fx: { faith: 10, treasury: -4 }, set: ['ansgar_hohepriester'], follow: [['gottkoenig', 5, 8]] } },
+  { id: 'gottkoenig', npc: 'ansgar', emoji: '👼', who: 'Hohepriester Ansgar', chainOnly: true, once: true,
+    text: 'Ansgar kniet vor dir, hinter ihm zehntausend Kerzen. „Das Volk will keinen König mehr. Es will einen Heiligen. Lasst Euch salben."',
+    textIf: [{ req: { all: ['neonwunder'] }, text: 'Das Neonglas singt, Ansgar kniet. „Das Wunder geschah unter Eurer Krone. Das Volk will keinen König mehr, es will einen Heiligen. Lasst Euch salben."' }],
+    left: { mood: -2, label: 'Ich bin nur ein Mensch', fx: { faith: -10, army: 4 } },
+    right: { label: 'Lasst mich salben', req: { favorMin: { ansgar: 3 } }, lock: '🗣️ Ansgar glaubt noch nicht genug an dich.', fx: {}, end: 'gottkoenig' } },
+  { id: 'ansgar_untergrund', npc: 'ansgar', emoji: '🕳️', who: 'Hauptmann der Nachtwache', chainOnly: true, once: true,
+    text: 'Ansgars verbotene Anhänger treffen sich jetzt unten in den alten Katakomben. Man hört ihre Gesänge durch die Kellermauern.',
+    left: { mood: -2, label: 'Ausräuchern', fx: { army: -5, faith: -6 }, follow: [['kerkerfeuer', 3, 6]] },
+    right: { mood: 1, label: 'Singen lassen', fx: { faith: -3 } } },
+  { id: 'kerkerfeuer', npc: 'ansgar', emoji: '🔥', who: 'Das Kerkerviertel', chainOnly: true, once: true,
+    text: 'In der Nacht brennt das Kerkerviertel. Hunderte Stimmen rufen: „Befreit den Heiligen!" Die Nachtwache weicht zurück.',
+    left: { mood: -2, label: 'Niederschlagen', fx: { army: -8, faith: -8 } },
+    right: { mood: 3, label: 'Ansgar freilassen', fx: { faith: 8, army: -6 }, set: ['ansgar_frei'], unset: ['ansgar_kerker'] } },
+
+  /* Strang: Das Schattennetz — Nyx und Voss */
+  { id: 'schattenrat', npc: 'nyx', emoji: '🕸️', who: 'Spionin Nyx & Schatzmeister Voss', once: true,
+    req: { all: ['voss_krumm', 'nyx_ermittelt'], none: ['voss_weg'] },
+    text: 'Nyx und Voss, ausgerechnet, stehen gemeinsam vor dir. „Wir haben ein Angebot: Augen in jedem Haus. Gold aus jeder Lüge."',
+    left: { mood: { nyx: -1, voss: -1 }, label: 'Kein Spitzelstaat', fx: { faith: 6, treasury: -3 } },
+    right: { mood: { nyx: 2, voss: 2 }, label: 'Baut das Netz', fx: { treasury: 8, faith: -6 }, set: ['schattennetz'], follow: [['schatten2', 4, 7]] } },
+  { id: 'schatten2', npc: 'nyx', emoji: '🗝️', who: 'Spionin Nyx', chainOnly: true, once: true,
+    text: 'Das Netz liefert: Namen, Pläne, Schulden. Selbst der Hohe Rat flüstert nur noch, wenn er von dir spricht.',
+    left: { mood: -1, label: 'Ein paar Namen opfern', fx: { army: 6, faith: -4 } },
+    right: { mood: 2, label: 'Alle Fäden in meine Hand', fx: { treasury: 10, faith: -8 }, follow: [['schattenkrone', 4, 7]] } },
+  { id: 'schattenkrone', npc: 'nyx', emoji: '🎭', who: 'Die Schattenkrone', chainOnly: true, once: true,
+    text: 'Niemand sieht dich mehr auf dem Thron, und doch fällt kein Blatt im Reich ohne dein Wissen. Nyx fragt leise: „Wollt Ihr je wieder ins Licht?"',
+    left: { mood: -2, label: 'Zurück ins Licht', fx: { faith: 8, treasury: -6 }, unset: ['schattennetz'] },
+    right: { label: 'Aus dem Schatten herrschen', fx: {}, end: 'schattenkrone' } },
+  { id: 'voss_rache', npc: 'voss', emoji: '✉️', who: 'Brief aus dem Exil', chainOnly: true, once: true,
+    text: 'Voss schreibt aus dem Exil: Er kenne jede Leiche im Keller der Schatzkammer, und Vharan zahle gut für Geheimnisse.',
+    textIf: [{ req: { all: ['vharan_zorn'] }, text: 'Voss schreibt aus Vharan, wo er jetzt dem Fürsten dient. Er kenne jede Leiche im Keller der Schatzkammer, und sein neuer Herr höre gern zu.' }],
+    left: { mood: 2, label: 'Schweigegeld zahlen', fx: { treasury: -10 } },
+    right: { mood: -2, label: 'Nyx soll ihn finden', fx: { army: -4, faith: 3 }, set: ['voss_gejagt'] } },
+
+  /* Strang: Vex — das Zeitalter der Zahnräder */
+  { id: 'vex_durchbruch', npc: 'vex', emoji: '🤖', who: 'Erfinderin Vex', chainOnly: true, once: true,
+    text: 'Vex führt dir die neuen Golems vor: ruhig, präzise, kein Funkenflug. „Mit richtigen Schmelzöfen könnte ich Tausende bauen. Die alte Rostgießerei hätte welche …"',
+    textIf: [{ req: { cleared: ['giesserei'] }, text: 'Seit du die Rostgießerei befreit hast, arbeitet Vex an ihren uralten Öfen. Ihre neuen Golems laufen ruhig und präzise, und es könnten Tausende werden.' }],
+    left: { mood: -1, label: 'Nur für die Feldarbeit', fx: { treasury: 9, faith: 4 } },
+    right: { mood: 2, label: 'Eine Golem-Legion', fx: { army: 11, treasury: -10 }, set: ['golem_legion'] } },
+  { id: 'zahnrad', npc: 'vex', emoji: '🏭', who: 'Erfinderin Vex', once: true, w: 2, req: { all: ['golem_legion'], cleared: ['giesserei'] },
+    text: 'Die Öfen der Rostgießerei glühen wieder, diesmal für dich. Vex zeigt dir die erste Stadt, die von Dampf und Zahnrad lebt: kein Hunger, keine Plackerei, nur Takt.',
+    left: { mood: -2, label: 'Menschen, nicht Maschinen', fx: { faith: 8, army: -6 } },
+    right: { label: 'Das Zeitalter der Zahnräder', fx: {}, end: 'zahnrad' } },
+
+  /* Die Alte Königin — ihr Abschied hängt davon ab, ob du zugehört hast */
+  { id: 'mutter_abschied', npc: 'mutter', emoji: '🕯️', who: 'Die alte Königin', once: true, req: { minDay: 18, seen: ['mutter2'] },
+    text: 'Deine Mutter ist sehr schwach geworden. Sie sieht dich lange an, dann dreht sie den Kopf zum Fenster.',
+    textIf: [{ req: { favorMin: { mutter: 2 } }, text: 'Deine Mutter lächelt, als du eintrittst. „Du hast zugehört, Kind. Nicht immer, aber oft genug." Ihre Hand ist kalt und ruhig.' }],
+    left: { mood: 1, label: 'Bei ihr wachen', fx: { hp: -4, faith: 8 }, set: ['mutter_tot'] },
+    right: { mood: -1, label: 'Die Staatsgeschäfte rufen', fx: { treasury: 6, faith: -5 }, set: ['mutter_tot'] } },
+
+  /* Kleine Echos früherer Entscheidungen */
+  { id: 'marla_miliz', npc: 'marla', emoji: '🌾', who: 'Bäuerin Marla', once: true, req: { all: ['marla_dank'], res: { army: [0, 38] } },
+    text: 'Marla steht vor dem Tor, hinter ihr dreihundert Bauern mit geschulterten Sensen. „Ihr habt uns im Frost nicht vergessen. Jetzt seid Ihr dran."',
+    left: { mood: -1, label: 'Schickt sie heim', fx: { faith: 4 } },
+    right: { mood: 1, label: 'Willkommen in der Garde', fx: { army: 12, treasury: -4 } } },
+  { id: 'wolfsjahr', emoji: '🐺', who: 'Verlassene Dörfer', once: true, req: { all: ['doerfer_leer'] },
+    text: 'In den Dörfern, die du hast verhungern lassen, hausen jetzt Wölfe. Und manche schwören, nicht alle davon gingen auf vier Beinen.',
+    left: { label: 'Jäger schicken', fx: { army: -5, treasury: -4 } },
+    right: { label: 'Alles abbrennen', fx: { faith: -8, army: 3 } } },
+  { id: 'mine_tief', npc: 'ilva', emoji: '⛏️', who: 'Kartografin Ilva', chainOnly: true, once: true,
+    text: 'Ilvas Bergleute sind auf eine Halle aus glattem Chrom gestoßen. Die Wände sind warm, und irgendetwas darin atmet.',
+    textIf: [{ req: { cleared: ['neonhort'] }, text: 'Ilvas Bergleute sind auf eine Halle aus Chrom gestoßen, leer und kalt. Ein zweites Nest? Nach deinem Sieg im Neon-Hort lachen die Männer nur und graben weiter.' }],
+    left: { mood: -1, label: 'Die Mine fluten', fx: { treasury: -8, faith: 4 } },
+    right: { mood: 1, label: 'Weitergraben', fx: { treasury: 14, hp: -6 }, set: ['mine_offen'] } },
+  { id: 'taeler_volk', npc: 'ilva', emoji: '🏞️', who: 'Kartografin Ilva', once: true, req: { all: ['ilva_taeler'] },
+    text: 'Aus den Tälern, die du verschont hast, kommen Händler mit Kräutern, Fellen und seltsam leuchtenden Steinen. Ilva führt sie an.',
+    left: { mood: 1, label: 'Handel treiben', fx: { treasury: 8, faith: 2 } },
+    right: { mood: 2, label: 'Ein Bündnis schließen', fx: { faith: 6, army: 4 } } },
+  { id: 'pip_satire', npc: 'pip', emoji: '🤹', who: 'Hofnarr Pip', chainOnly: true, once: true,
+    text: 'Pips neues Stück handelt von einem König, der nur nach links und rechts wischen kann und dabei glaubt, er regiere. Das Volk kugelt sich.',
+    left: { mood: -3, label: 'Pip verbannen', fx: { faith: -4, army: 4 }, set: ['pip_weg'] },
+    right: { mood: 2, label: 'Selbst mitspielen!', fx: { faith: 8, treasury: -4, hp: 4 } } },
+  { id: 'lyra_segen', npc: 'lyra', emoji: '🙌', who: 'Hohepriesterin Lyra', once: true, req: { favorMin: { lyra: 3 }, none: ['lyra_abgesetzt'] },
+    text: 'Lyra legt dir die Hände auf. „Der Orden betet jeden Abend für Euch, Majestät. Ihr habt ihn nie im Stich gelassen."',
+    left: { mood: 1, label: 'Den Segen annehmen', fx: { hp: 12 } },
+    right: { mood: 1, label: 'Für das Volk beten lassen', fx: { faith: 7 } } },
+  { id: 'lyra_bann', npc: 'lyra', emoji: '📢', who: 'Hohepriesterin Lyra', once: true, req: { favorMax: { lyra: -3 } },
+    text: 'Von der Kanzel predigt Lyra gegen dich. Nicht offen, nur in Gleichnissen, aber jeder in der Stadt versteht sie.',
+    left: { mood: 2, label: 'Um Versöhnung bitten', fx: { treasury: -8, faith: 6 } },
+    right: { mood: -1, label: 'Sie absetzen lassen', fx: { faith: -10, army: 5 }, set: ['lyra_abgesetzt'] } },
+  { id: 'kessra_putsch', npc: 'kessra', emoji: '🗡️', who: 'Spionin Nyx', once: true, req: { favorMax: { kessra: -2 }, res: { army: [55, 100] } },
+    text: '„Generalin Kessra zählt Euch die Tage, Majestät. Sie sagt den Offizieren, Ihr hättet sie zu oft zurückgepfiffen."',
+    left: { mood: 2, label: 'Kessra ein Kommando geben', fx: { army: 6, treasury: -6 } },
+    right: { mood: -2, label: 'Kessra an die Grenze versetzen', fx: { army: -9, faith: 3 } } },
+
+  /* Krönende Abschlüsse */
+  { id: 'drachenthron', emoji: '🐉', who: 'Der Hohe Rat', once: true, w: 3, req: { cleared: ['neonhort'] },
+    text: 'Aus den Schuppen des Chromdrachen haben die Schmiede dir einen Thron gebaut. Barden singen schon jetzt von dir, als wärst du längst tot.',
+    left: { label: 'Weiterregieren', fx: { army: 5, faith: 5 } },
+    right: { label: 'Als Legende abdanken', fx: {}, end: 'drachentoeter' } },
+  { id: 'weiser_regent', emoji: '⚖️', who: 'Der Hohe Rat', once: true, w: 3,
+    req: { minDay: 40, res: { army: [35, 65], faith: [35, 65], treasury: [35, 65] } },
+    text: 'Vierzig Tage ohne Hungersnot, ohne Putsch, ohne Bankrott. Der Rat fragt, ob du die Krone an einen Nachfolger übergeben willst, solange das Reich im Gleichgewicht ist.',
+    left: { label: 'Noch nicht', fx: { faith: 3 } },
+    right: { label: 'Die Krone weitergeben', fx: {}, end: 'weiser' } },
+
+
   /* Portale — Übergang in den Dungeon-Modus */
-  { id: 'portal_katakomben', emoji: '🌀', who: 'Riss im Fundament', portal: 'katakomben', w: 4,
+  { id: 'portal_katakomben', emoji: '🌀', who: 'Riss im Fundament', portal: 'katakomben', w: 4, cd: 3,
     cond: (s) => !s.cleared.katakomben && s.day >= 3,
     text: 'Ein Riss klafft in der Kellermauer der Burg. Dahinter: Stufen, Moderluft, Knochenstaub — die Katakomben der Vergessenen. Etwas dort unten klopft im Takt deines Herzschlags.',
     left: { label: 'Zumauern lassen', fx: { army: -5, faith: -3 } }, right: { label: 'Hinabsteigen', enter: 'katakomben' } },
-  { id: 'portal_giesserei', emoji: '🌀', who: 'Lärm aus der Tiefe', portal: 'giesserei', w: 4,
+  { id: 'portal_giesserei', emoji: '🌀', who: 'Lärm aus der Tiefe', portal: 'giesserei', w: 4, cd: 3,
     cond: (s) => s.cleared.katakomben && !s.cleared.giesserei,
     text: 'Seit dem Fall des Skelettkönigs stampfen in der stillgelegten Rostgießerei wieder die Maschinen. Niemand hat sie angeworfen. Niemand Lebendiges.',
     left: { label: 'Tore verketten', fx: { army: -6, treasury: -3 } }, right: { label: 'Die Gießerei betreten', enter: 'giesserei' } },
-  { id: 'portal_neonhort', emoji: '🌀', who: 'Der flackernde Himmel', portal: 'neonhort', w: 4,
+  { id: 'portal_neonhort', emoji: '🌀', who: 'Der flackernde Himmel', portal: 'neonhort', w: 4, cd: 3,
     cond: (s) => s.cleared.giesserei && !s.cleared.neonhort,
     text: 'Über dem alten Bergwerk flackert der Nachthimmel in unmöglichen Farben. Die Sternendeuterin flüstert nur ein Wort: „Chromdrache." Der Neon-Hort ruft.',
     left: { label: 'Das Tal räumen lassen', fx: { faith: -7, treasury: -4 } }, right: { label: 'Dem Ruf folgen', enter: 'neonhort' } },
 ];
+
+/* ============================================================
+   CONTENT — Figuren mit Gedächtnis (Schlüssel = npc-Feld der Karten)
+   ============================================================ */
+const NPCS = {
+  mutter: { name: 'Die alte Königin', emoji: '👵' },
+  aldric: { name: 'Aldric', emoji: '💂' },
+  lyra:   { name: 'Lyra', emoji: '👩‍🦳' },
+  voss:   { name: 'Voss', emoji: '🎩' },
+  pip:    { name: 'Pip', emoji: '🤡' },
+  marla:  { name: 'Marla', emoji: '👩‍🌾' },
+  vharan: { name: 'Vharan', emoji: '🤵' },
+  nyx:    { name: 'Nyx', emoji: '🕵️‍♀️' },
+  vex:    { name: 'Vex', emoji: '⚙️' },
+  ansgar: { name: 'Ansgar', emoji: '🗣️' },
+  kessra: { name: 'Kessra', emoji: '⚔️' },
+  ilva:   { name: 'Ilva', emoji: '🗺️' },
+  ora:    { name: 'Ora', emoji: '🔮' },
+  kara:   { name: 'Kara', emoji: '🔨' },
+  fenn:   { name: 'Fenn', emoji: '🧪' },
+  halm:   { name: 'Halm', emoji: '🩺' },
+  sella:  { name: 'Sella', emoji: '🗺️' },
+};
+
+/* ============================================================
+   CONTENT — Enden (über end: auf einer Kartenseite; Sammlung in localStorage kk-endings)
+   ============================================================ */
+const ENDINGS = {
+  friedenskoenig: { good: true, skull: '🕊️', title: 'Der Friedensbund',
+    r: 'Zwei Kronen, ein Tisch. Deine Kinder wuchsen zweisprachig auf, und an der Grenze rosteten die Wachtürme. Man nannte dich nicht groß, nur gut, und das hielt länger.' },
+  eroberer: { good: true, skull: '👑', title: 'Der Eroberer von Vharan',
+    r: 'Du trugst zwei Kronen übereinander, und keine saß bequem. Doch auf den Landkarten deiner Enkel gab es keine Grenze mehr, nur noch dein Reich.' },
+  gottkoenig: { good: false, skull: '👼', title: 'Der Gottkönig',
+    r: 'Sie salbten dich mit Öl und Neonlicht. Von da an betete das Volk zu dir, statt mit dir zu sprechen. Du hast nie wieder jemanden widersprechen hören.' },
+  schattenkrone: { good: false, skull: '🎭', title: 'Die Schattenkrone',
+    r: 'Offiziell regierte ein Rat. Tatsächlich regierte ein Netz aus Flüstern, und in seiner Mitte saßest du. Niemand stürzte dich, denn niemand wusste, wo du warst.' },
+  zahnrad: { good: true, skull: '⚙️', title: 'Das Zeitalter der Zahnräder',
+    r: 'Die Golems pflügten, schmiedeten und bauten. Aus der Rostgießerei wurde das Herz eines neuen Zeitalters. Die Chronisten zählten die Jahre fortan in Dampf.' },
+  drachentoeter: { good: true, skull: '🐉', title: 'Legende vom Drachenthron',
+    r: 'Du gingst, solange die Lieder noch neu waren. Drei Abgründe, drei Ungeheuer, ein Thron aus Chrom. Kein Herrscher nach dir wagte es, sich daraufzusetzen.' },
+  weiser: { good: true, skull: '⚖️', title: 'Der weise Regent',
+    r: 'Kein Krieg, kein Wunder, keine Katastrophe, nur vierzig ruhige Tage und eine geordnete Übergabe. Die Chronik widmet dir eine Zeile. Deine Mutter wäre stolz gewesen.' },
+  marionette: { good: false, skull: '🪆', title: 'Vasall von Vharan',
+    r: 'Du hast unterschrieben, wieder und wieder. Irgendwann fragte niemand mehr nach deiner Unterschrift. Du trugst die Krone noch, aber regiert hat Vharan.' },
+  verrat: { good: false, skull: '🐺', title: 'Verrat am Nordtor',
+    r: 'Du hast Aldric verbannt, und er kam mit Vharans Heer zurück. Er kannte jede Tür, jeden Gang, jede Schwäche. Am Ende sogar deine.' },
+};
 
 /* ============================================================
    CONTENT — Todesarten
@@ -579,6 +814,8 @@ function initState() {
     flags: {},           // gesetzte Story-Flags (Dialogpfad-Freischaltungen)
     pending: [],         // eingeplante Folgekarten: {id, day}
     seen: {},            // bereits gespielte once-Karten
+    cooldown: {},        // Deck-Karte → frühester Tag der Wiederkehr
+    memory: {},          // Gedächtnis der Figuren: npc → { favor, last, day }
     lastStoryId: null,
     chronicle: [],
     dungeon: null,
@@ -598,11 +835,11 @@ function bindDom() {
   ['game', 'swipe-card', 'card-emoji', 'card-title', 'card-doors', 'door-left', 'door-right',
     'ov-left', 'ov-right', 'ov-up', 'ov-down', 'situation-text', 'card-caption', 'pips-row', 'toast',
     'gold-val', 'equip-list', 'inv-list', 'potion-list', 'stats-box', 'player-statuses', 'player-status-wrap',
-    'panel-story', 'panel-dungeon', 'panel-combat', 'day-val', 'chronicle', 'dungeon-status',
+    'panel-story', 'panel-dungeon', 'panel-combat', 'day-val', 'chronicle', 'dungeon-status', 'court-list', 'endings-val',
     'dungeon-name', 'depth-val', 'depth-fill', 'torch-val', 'runbuff-list', 'retreat-btn',
     'intent-main', 'intent-desc', 'enemy-portrait', 'enemy-name', 'enemy-tag', 'enemy-hp-fill',
     'enemy-hp-ghost', 'enemy-hp-text', 'enemy-chips', 'combat-log', 'hint-bar',
-    'overlay-gameover', 'go-skull', 'go-title', 'go-reason', 'go-stats', 'restart-btn', 'fx-layer',
+    'overlay-gameover', 'go-skull', 'go-title', 'go-reason', 'go-endings', 'go-stats', 'restart-btn', 'fx-layer',
     'overlay-tutorial', 'tut-start-btn', 'help-btn', 'sound-btn']
     .forEach(id => { el[id.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = $(id); });
 }
@@ -736,6 +973,14 @@ function statusChip(s) {
 
 function renderStoryPanel() {
   el.dayVal.textContent = state.day;
+  const met = Object.entries(state.memory).filter(([n]) => NPCS[n])
+    .sort((a, b) => Math.abs(b[1].favor) - Math.abs(a[1].favor) || b[1].day - a[1].day).slice(0, 5);
+  el.courtList.innerHTML = met.map(([n, m]) => {
+    const f = favorWord(m.favor);
+    return `<div class="court-row" title="Zuletzt: ${m.last}"><span>${NPCS[n].emoji} ${NPCS[n].name}</span>`
+      + `<span class="court-mood ${m.favor > 1 ? 'pos' : m.favor < -1 ? 'neg' : ''}">${f.ico} ${f.w}</span></div>`;
+  }).join('') || '<div class="chron-entry">Noch kennt dich niemand bei Hofe.</div>';
+  el.endingsVal.textContent = `${Object.keys(loadEndings()).filter(k => ENDINGS[k]).length}/${Object.keys(ENDINGS).length}`;
   el.chronicle.innerHTML = state.chronicle.slice(-8).reverse()
     .map(c => `<div class="chron-entry"><b>Tag ${c.day}</b> — ${c.text}</div>`).join('')
     || '<div class="chron-entry">Deine Herrschaft beginnt …</div>';
@@ -916,18 +1161,73 @@ function closeTutorial() { el.overlayTutorial.hidden = true; }
 
 /* ============================================================
    STORY-SYSTEM
+   Karten-Schema (alle Felder optional außer id/who/text/left/right):
+     npc        Figur aus NPCS — sie merkt sich, wie du entschieden hast
+     req        Bedingung (siehe meetsReq), cond bleibt als freie Funktion erlaubt
+     textIf     [{ req, text }] — erste passende Variante ersetzt den Text
+     alt        [{ req, id }]   — beim Ziehen auf eine andere Karte umleiten
+     left/right { label, fx, set, unset, follow, mood, enter, end }
+       mood     Gunst-Änderung der npc-Figur (oder { npcId: n } für mehrere)
+       unset    Flags wieder löschen
+       end      beendet die Herrschaft mit einem ENDINGS-Schlüssel
+       cd       eigene Abklingzeit in Tagen (sonst CONFIG.storyCooldown)
+       req/lock Seite nur wählbar, wenn req erfüllt; lock ist der Hinweis-Text
    ============================================================ */
 const storyDefById = (id) => STORY_DECK.find(c => c.id === id);
+const hasFlag = (s, f) => !!s.flags[f];
+const favorOf = (s, npc) => (s.memory[npc] ? s.memory[npc].favor : 0);
 
-/** Zufalls-Pool: ohne Ketten-Karten, ohne gespielte once-Karten, ohne bereits eingeplante Karten. */
+/**
+ * Prüft ein req-Objekt gegen den Zustand. Alle Angaben müssen zutreffen:
+ *   all/none/any: Flag-Listen · favorMin/favorMax: { npc: n } · res: { army: [min, max] }
+ *   minDay · cleared: [dungeonId] · seen: [cardId] · met: [npcId] (Figur schon getroffen)
+ */
+function meetsReq(req, s = state) {
+  if (!req) return true;
+  if (req.all && !req.all.every(f => hasFlag(s, f))) return false;
+  if (req.none && req.none.some(f => hasFlag(s, f))) return false;
+  if (req.any && !req.any.some(f => hasFlag(s, f))) return false;
+  if (req.minDay && s.day < req.minDay) return false;
+  if (req.cleared && !req.cleared.every(d => s.cleared[d])) return false;
+  if (req.seen && !req.seen.every(id => s.seen[id])) return false;
+  if (req.met && !req.met.every(n => s.memory[n])) return false;
+  if (req.favorMin && !Object.entries(req.favorMin).every(([n, v]) => favorOf(s, n) >= v)) return false;
+  if (req.favorMax && !Object.entries(req.favorMax).every(([n, v]) => favorOf(s, n) <= v)) return false;
+  if (req.res && !Object.entries(req.res).every(([k, [lo, hi]]) => s.res[k] >= lo && s.res[k] <= hi)) return false;
+  return true;
+}
+const cardAllowed = (c) => meetsReq(c.req) && (!c.cond || c.cond(state));
+
+/** Folgt alt-Umleitungen (z. B. Ausgang eines Strangs je nach Vorgeschichte). */
+function resolveAlt(def) {
+  for (let i = 0; def && def.alt && i < 5; i++) {
+    const hit = def.alt.find(a => meetsReq(a.req));
+    if (!hit) break;
+    def = storyDefById(hit.id) || def;
+  }
+  return def;
+}
+
+/**
+ * Zufalls-Pool: ohne Ketten-Karten, gespielte once-Karten, eingeplante Karten
+ * und ohne Karten in der Abklingzeit. Wird der Pool zu klein, lockert sich die
+ * Abklingzeit stufenweise, damit das Deck nie leerläuft.
+ */
 function storyPool() {
   const pendingIds = new Set(state.pending.map(p => p.id));
-  return STORY_DECK.filter(c =>
+  const base = STORY_DECK.filter(c =>
     !c.chainOnly &&
     c.id !== state.lastStoryId &&
     !(c.once && state.seen[c.id]) &&
     !pendingIds.has(c.id) &&
-    (!c.cond || c.cond(state)));
+    cardAllowed(c));
+  const cooling = (c, slack) => (state.cooldown[c.id] || 0) - slack > state.day;
+  const npcBusy = (c, slack) => c.npc && state.memory[c.npc] && state.day - state.memory[c.npc].day < CONFIG.npcCooldown - slack;
+  for (const slack of [0, Math.ceil(CONFIG.storyCooldown / 2), Infinity]) {
+    const pool = base.filter(c => !cooling(c, slack) && !npcBusy(c, slack));
+    if (pool.length >= CONFIG.minPool || slack === Infinity) return pool.length ? pool : base;
+  }
+  return base;
 }
 
 function drawStoryDef(forceId = null) {
@@ -937,13 +1237,14 @@ function drawStoryDef(forceId = null) {
     const dueIdx = state.pending.findIndex(p => state.day >= p.day);
     if (dueIdx < 0) break;
     const [p] = state.pending.splice(dueIdx, 1);
-    const def = storyDefById(p.id);
-    if (def && !(def.once && state.seen[def.id])) return def;
+    const def = resolveAlt(storyDefById(p.id));
+    if (def && !(def.once && state.seen[def.id]) && meetsReq(def.req)) return def;
   }
   const pool = storyPool();
   const weights = {};
-  pool.forEach((c, i) => { weights[i] = c.w || 1; });
-  return pool[Number(pickWeighted(weights))];
+  // Karten, die auf Flags oder Gunst reagieren, kommen bevorzugt — die Welt soll auf dich antworten
+  pool.forEach((c, i) => { weights[i] = (c.w || 1) * (c.req ? CONFIG.reactiveWeight : 1); });
+  return resolveAlt(pool[Number(pickWeighted(weights))]);
 }
 
 /** Tägliche Dynamik: Hofhaltung kostet, Extreme verstärken sich selbst (Todesspirale). */
@@ -959,22 +1260,68 @@ function dailyDriftFx() {
   return fx;
 }
 
+/** Stimmungswort zur Gunst einer Figur. */
+function favorWord(f) {
+  if (f >= 4) return { ico: '💛', w: 'ergeben' };
+  if (f >= 2) return { ico: '🙂', w: 'gewogen' };
+  if (f <= -4) return { ico: '😠', w: 'verfeindet' };
+  if (f <= -2) return { ico: '😒', w: 'verstimmt' };
+  return { ico: '😐', w: 'neutral' };
+}
+
+/** Text der Karte inkl. Gedächtnis-Zeile („Er erinnert sich …"). */
+function storyText(def) {
+  let text = def.text;
+  if (def.textIf) { const v = def.textIf.find(t => meetsReq(t.req)); if (v) text = v.text; }
+  return text;
+}
+function memoryLine(def) {
+  const m = def.npc && state.memory[def.npc];
+  if (!m || !m.last) return '';
+  const f = favorWord(m.favor);
+  return `${f.ico} ${NPCS[def.npc].name} ist ${f.w} · erinnert sich: „${m.last}"`;
+}
+
+/** Wendet Gunst-Änderungen an und merkt sich die letzte Entscheidung je Figur. */
+function applyMood(def, side) {
+  const changes = typeof side.mood === 'object' ? { ...side.mood } : {};
+  if (typeof side.mood === 'number' && def.npc) changes[def.npc] = side.mood;
+  if (def.npc && !(def.npc in changes)) changes[def.npc] = 0;
+  const remembered = [];
+  for (const [npc, d] of Object.entries(changes)) {
+    if (!NPCS[npc]) continue;
+    const m = state.memory[npc] || (state.memory[npc] = { favor: 0, last: '', day: 0 });
+    m.favor = clamp(m.favor + d, -CONFIG.favorCap, CONFIG.favorCap);
+    if (npc === def.npc) { m.last = side.label; m.day = state.day; }
+    if (d) remembered.push(`${NPCS[npc].emoji} ${NPCS[npc].name} ${d > 0 ? 'wird das nicht vergessen' : 'wird sich das merken'}.`);
+  }
+  return remembered;
+}
+
 function makeStoryCard(def) {
   state.lastStoryId = def.id;
+  const mem = memoryLine(def);
   return {
     kind: 'story',
     save: { kind: 'story', id: def.id },
     emoji: def.emoji,
     title: def.who,
-    text: def.text,
-    caption: `Tag ${state.day} deiner Herrschaft`,
-    labels: { left: def.left.label, right: def.right.label, up: '', down: '' },
+    text: storyText(def),
+    caption: mem || `Tag ${state.day} deiner Herrschaft`,
+    labels: {
+      left: def.left.label + (meetsReq(def.left.req) ? '' : ' 🔒'),
+      right: def.right.label + (meetsReq(def.right.req) ? '' : ' 🔒'),
+      up: '', down: '',
+    },
     preview: {
       left: Object.keys(def.left.fx || {}).filter(k => RES_KEYS.includes(k)),
       right: def.right.fx ? Object.keys(def.right.fx).filter(k => RES_KEYS.includes(k)) : [],
     },
     canSwipe(dir) {
+      const side = dir === 'left' ? def.left : def.right;
+      if (side && side.req && !meetsReq(side.req)) return side.lock || 'Dafür fehlt dir die Vorgeschichte.';
       if (dir === 'right' && def.canRight) return def.canRight(state);
+      if (dir === 'left' && def.canLeft) return def.canLeft(state);
       return true;
     },
     onResolve(dir) {
@@ -982,11 +1329,16 @@ function makeStoryCard(def) {
       state.day++;
       state.chronicle.push({ day: state.day - 1, text: `${def.who}: <b>${side.label}</b>` });
       if (def.once) state.seen[def.id] = true;
+      if (!def.chainOnly) state.cooldown[def.id] = state.day + (def.cd ?? CONFIG.storyCooldown);
       if (side.set) side.set.forEach(f => { state.flags[f] = true; });
+      if (side.unset) side.unset.forEach(f => { delete state.flags[f]; });
+      const remembered = applyMood(def, side);
+      if (remembered.length) toast(`💭 ${remembered.join(' ')}`, 2600);
       if (side.follow) side.follow.forEach(([fid, min, max]) =>
         state.pending.push({ id: fid, day: state.day + rndInt(min, max) }));
       if (side.enter) { enterDungeon(side.enter); return; }
       let death = applyStoryFx(side.fx || {});
+      if (!death && side.end) { renderContext(); gameOver(ENDINGS[side.end], side.end); return; }
       if (!death) death = applyStoryFx(dailyDriftFx());
       renderContext();
       if (death) { gameOver(death); return; }
@@ -1956,14 +2308,32 @@ function makeLootCard(item, introText = null) {
 /* ============================================================
    GAME OVER & NEUSTART
    ============================================================ */
-function gameOver(death) {
+const ENDINGS_KEY = 'kk-endings';
+function loadEndings() { try { return JSON.parse(localStorage.getItem(ENDINGS_KEY)) || {}; } catch (e) { return {}; } }
+function saveEnding(key) {
+  const all = loadEndings();
+  const isNew = !all[key];
+  all[key] = (all[key] || 0) + 1;
+  try { localStorage.setItem(ENDINGS_KEY, JSON.stringify(all)); } catch (e) {}
+  return isNew;
+}
+
+/** Beendet den Run. endingKey gesetzt → eines der Enden statt eines Sturzes. */
+function gameOver(death, endingKey = null) {
   state.mode = 'GAME_OVER';
   inputLocked = true;
   clearSave();               // toter Run soll nicht fortgesetzt werden
-  Sound.play('gameover');
+  Sound.play(endingKey && death.good ? 'victory' : 'gameover');
+  const isNew = endingKey ? saveEnding(endingKey) : false;
+  const found = Object.keys(loadEndings()).filter(k => ENDINGS[k]).length;
+  el.overlayGameover.classList.toggle('ending', !!endingKey);
+  el.overlayGameover.classList.toggle('ending-good', !!(endingKey && death.good));
   el.goSkull.textContent = death.skull || '💀';
-  el.goTitle.textContent = death.title;
+  el.goTitle.textContent = endingKey ? `Ende: ${death.title}` : death.title;
   el.goReason.textContent = death.r;
+  el.goEndings.innerHTML = `📜 Enden entdeckt: <b>${found}/${Object.keys(ENDINGS).length}</b>`
+    + (isNew ? ' · <span class="new">Neues Ende!</span>' : '')
+    + (endingKey ? '' : ' · Deine Entscheidungen öffnen andere Wege.');
   el.goStats.innerHTML = `
     <div class="go-stat"><div class="n">${state.day}</div><div class="l">Tage regiert</div></div>
     <div class="go-stat"><div class="n">${state.stats.dungeons}</div><div class="l">Dungeons bezwungen</div></div>
@@ -1988,7 +2358,8 @@ function restart() {
    serialisierbaren Deskriptor (state.view) deterministisch neu erzeugt.
    ============================================================ */
 const SAVE_KEY = 'kk-save';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
+const SAVE_COMPAT = [2, 3];   // v2-Stände laden weiter, Gedächtnis startet dann leer
 
 const afterTag = (fn) => fn === dungeonVictory ? 'victory' : 'continue';
 const afterFromTag = (tag) => tag === 'victory' ? dungeonVictory : dungeonContinue;
@@ -2044,6 +2415,7 @@ function persist() {
         potions: p.potions.map(x => x ? x.id : null), inventory: p.inventory.map(itemToSave),
       },
       cleared: state.cleared, flags: state.flags, pending: state.pending, seen: state.seen,
+      cooldown: state.cooldown, memory: state.memory,
       lastStoryId: state.lastStoryId, chronicle: state.chronicle.slice(-40), stats: state.stats, view: state.view,
       dungeon: state.dungeon ? {
         defId: state.dungeon.def.id, level: state.dungeon.level, torches: state.dungeon.torches,
@@ -2064,7 +2436,7 @@ function loadSave() {
   let snap;
   try { const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false; snap = JSON.parse(raw); }
   catch (e) { return false; }
-  if (!snap || snap.v !== SAVE_VERSION || snap.mode === 'GAME_OVER') { clearSave(); return false; }
+  if (!snap || !SAVE_COMPAT.includes(snap.v) || snap.mode === 'GAME_OVER') { clearSave(); return false; }
   try {
     initState();
     state.mode = snap.mode; state.day = snap.day; state.res = snap.res;
@@ -2076,6 +2448,7 @@ function loadSave() {
     pl.potions = P.potions.map(id => id ? potionById(id) : null);
     pl.inventory = P.inventory.map(itemFromSave).filter(Boolean);
     state.cleared = snap.cleared; state.flags = snap.flags; state.pending = snap.pending; state.seen = snap.seen;
+    state.cooldown = snap.cooldown || {}; state.memory = snap.memory || {};   // fehlen in v2-Ständen
     state.lastStoryId = snap.lastStoryId; state.chronicle = snap.chronicle; state.stats = snap.stats;
     if (snap.dungeon) {
       state.dungeon = {
@@ -2320,6 +2693,9 @@ window.__kk = {
   day: (n) => { state.day = n; renderContext(); },
   draw: (id) => dealCard(makeStoryCard(drawStoryDef(id))),
   pool: () => storyPool().map(c => c.id),
+  deck: STORY_DECK, endings: ENDINGS, npcs: NPCS,
+  flag: (f, on = true) => { if (on) state.flags[f] = true; else delete state.flags[f]; },
+  favor: (npc, v) => { (state.memory[npc] = state.memory[npc] || { favor: 0, last: '', day: 0 }).favor = v; },
   equip: (id) => {
     const item = WEAPONS.find(w => w.id === id) || ARMORS.find(a => a.id === id) || TRINKETS.find(t => t.id === id);
     if (item) { state.player[WEAPONS.includes(item) ? 'weapon' : ARMORS.includes(item) ? 'armor' : 'trinket'] = item; renderLeft(); }
