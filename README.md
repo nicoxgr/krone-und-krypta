@@ -43,6 +43,15 @@ eigenem Boss. Der Kampf nutzt alle vier Swipe-Richtungen für Blocken, Angreifen
 und Trank, dazu Fokus, Combos, Statuseffekte und Bossphasen. Fackeln begrenzen die Raumwechsel.
 Das Inventar hat sechs Plätze, Beute rüstet direkt an und das Alte rutscht nach.
 
+Jede Expedition beginnt mit einer **Omen-Wahl** (zwei zufällige Run-Modifikatoren, einer wird angenommen).
+Pro Dungeon gibt es neun Ereignisse (Glücksspiele, Abkürzungen, Kämpfe, Relikte), jeder Raumtyp hat
+mehrere Texte, allgemein und je Dungeon. Nach Bossen und oft nach Elite-Siegen gibt es eine
+**Reliktwahl aus drei** (dritte Option per Swipe nach oben); Relikte bleiben bis zum Tod.
+Talismane bilden mit passenden Waffentypen **Synergien** (`SYNERGIES`, Waffen-`tags`).
+Nach dem Chromdrachen öffnet sich der **Endlose Abgrund**: alle fünf Ebenen ein skalierter Boss,
+danach Aufsteigen oder tiefer hinab mit einem weiteren Omen. Der Tiefenrekord liegt in
+`localStorage` unter `kk-abyss-best` und überlebt den Tod.
+
 Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-Zustand liegt in
 `localStorage` unter `kk-sound`, der Spielstand unter `kk-save`.
 
@@ -51,7 +60,8 @@ Ton läuft über Web-Audio-Synthese, nur Effekte, kein Hintergrundpad. Der Mute-
 Balancing ändert man ausschließlich über `CONFIG` und die Datenkonstanten, nicht verstreut im Code.
 
 Zum Testen gibt es den Debug-Hook `window.__kk` mit `.state`, `.enterDungeon(id)`, `.next()`,
-`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)` und `.hp(n)`. Schnellpfad zum ersten Boss:
+`.fight(id, opts)`, `.win()`, `.die(key)`, `.gold(n)` und `.hp(n)`, dazu `.relic(id)`, `.relicChoice()`,
+`.mod(id)`, `.event(i)` und `.room(type)` für die Dungeon-Varianz. Schnellpfad zum ersten Boss:
 
 ```js
 __kk.enterDungeon('katakomben'); __kk.state.dungeon.level = 3; __kk.next();

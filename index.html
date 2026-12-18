@@ -65,6 +65,7 @@
           <div class="portrait">🤴</div>
           <div class="portrait-name">Regent von Aldenmark</div>
           <div class="gold-row">🪙 <span id="gold-val">0</span> Gold</div>
+          <div id="relic-list" title=""></div>
         </div>
 
         <h3 class="panel-h">Ausrüstung</h3>
@@ -97,7 +98,8 @@
           <div class="card-title" id="card-title"></div>
           <div class="card-doors" id="card-doors" hidden>
             <div class="door" id="door-left"><span class="door-ico"></span><span class="door-label"></span></div>
-            <div class="door-sep">⁘</div>
+            <div class="door-sep" id="door-sep">⁘</div>
+            <div class="door door-mid" id="door-mid" hidden><span class="door-ico"></span><span class="door-label"></span></div>
             <div class="door" id="door-right"><span class="door-ico"></span><span class="door-label"></span></div>
           </div>
           <div class="ov ov-left" id="ov-left"></div>
@@ -126,7 +128,7 @@
         <div id="panel-dungeon" class="ctx-panel" hidden>
           <h3 class="panel-h">Expedition</h3>
           <div class="dungeon-name" id="dungeon-name"></div>
-          <div class="depth-row">Ebene <span id="depth-val">1/5</span></div>
+          <div class="depth-row"><span id="depth-label">Ebene</span> <span id="depth-val">1/5</span></div>
           <div class="depth-track"><div class="depth-fill" id="depth-fill"></div></div>
           <div class="torch-row"><span class="torch-flame">🔥</span> Fackeln: <span id="torch-val">12</span></div>
           <div id="runbuff-list"></div>
